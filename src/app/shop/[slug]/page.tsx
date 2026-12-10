@@ -103,8 +103,7 @@ export default function ProductPage({ params }: ProductPageProps) {
                           </p>
                         </div>
                         <span className="text-sm font-semibold text-brand-green">
-                          {product.categorySlug !== 'id-cards' ||
-                          variant.pricingMode === 'enquiry_only'
+                          {variant.pricingMode === 'enquiry_only' || variant.priceFromPaise === undefined
                             ? 'Price on enquiry'
                             : `${formatPaise(variant.priceFromPaise)} / ${product.baseUnit}`}
                         </span>

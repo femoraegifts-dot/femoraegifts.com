@@ -47,12 +47,10 @@ export default function ShopPage({ searchParams }: ShopPageProps) {
               The Femorae shop
             </p>
             <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight text-brand-green sm:text-5xl">
-              Everything a school needs, printed to order.
+              Products for Schools, Corporates & Special Events.
             </h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-gray-600">
-              Start with ID cards, then add lanyards, holders and gifts to the same
-              order. Bulk quantities get a quote from the team — there is no cart on
-              this page.
+              Browse by category, check demo prices, and send an enquiry. We’ll confirm final pricing and delivery.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
