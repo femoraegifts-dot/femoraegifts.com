@@ -16,7 +16,7 @@ export function ProductCard({ product }: { product: ShopProduct }) {
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-primary-700">
-            {category?.name ?? 'Shop'}
+            {category?.name ?? 'Shop'}{product.subcategory ? ` · ${product.subcategory}` : ''}
           </span>
           {product.isDemo && (
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
