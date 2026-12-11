@@ -10,6 +10,11 @@ type StudentRow = {
   admission_no: string;
   class_name: string;
   division: string;
+  house?: string;
+  father_name?: string;
+  mother_name?: string;
+  place?: string;
+  mobile?: string;
   dob?: string;
   blood_group?: string;
   phone?: string;
@@ -29,9 +34,8 @@ const TEMPLATES: Template[] = [
 ];
 
 const DEFAULT_STUDENTS: StudentRow[] = [
-  { id: 's1', name: 'Aarav Nair', admission_no: 'A1001', class_name: '10', division: 'A', blood_group: 'B+', photoMatch: 'missing' },
-  { id: 's2', name: 'Diya Menon', admission_no: 'A1002', class_name: '10', division: 'A', blood_group: 'O+', photoMatch: 'missing' },
-  { id: 's3', name: 'Rahul Kumar', admission_no: 'A1003', class_name: '9', division: 'B', blood_group: 'A+', photoMatch: 'missing' },
+  { id: 's1', name: 'STUDENT NAME', admission_no: 'A1001', class_name: 'UKG', division: 'A', house: 'Student house', father_name: 'Father name', mother_name: 'Mother Name', place: 'Student Place', mobile: '8138981994', photoMatch: 'missing' },
+  { id: 's2', name: 'Diya Menon', admission_no: 'A1002', class_name: 'LKG', division: 'B', house: 'Blue', father_name: 'Rajesh Menon', mother_name: 'Anitha Menon', place: 'Vengara', mobile: '9876543210', photoMatch: 'missing' },
 ];
 
 const normalizeKey = (v: string) => (v || '').toLowerCase().replace(/[\s_\-]/g, '').trim();
@@ -56,22 +60,31 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export function IdCardStudio() {
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
-  const [schoolName, setSchoolName] = useState('GREENWOOD PUBLIC SCHOOL');
-  const [schoolTagline, setSchoolTagline] = useState('Excellence in Education');
-  const [schoolAddress, setSchoolAddress] = useState('Chennai, Tamil Nadu');
-  const [schoolContact, setSchoolContact] = useState('+91 98765 43210 | school@example.com');
+  const [schoolName, setSchoolName] = useState('FEMORAE ENGLISH MEDIUM SCHOOL');
+  const [schoolTagline, setSchoolTagline] = useState('');
+  const [schoolAddress, setSchoolAddress] = useState('Vengara, Malappuram district, Kerala State');
+  const [schoolContact, setSchoolContact] = useState('7994527200');
   const [accent, setAccent] = useState('#3B471D');
   const [accent2, setAccent2] = useState('#C6F172');
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
 
   const [showPhoto, setShowPhoto] = useState(true);
   const [showName, setShowName] = useState(true);
-  const [showAdmission, setShowAdmission] = useState(true);
   const [showClass, setShowClass] = useState(true);
-  const [showDivision, setShowDivision] = useState(true);
-  const [labelAdmission, setLabelAdmission] = useState('Admission No');
+  const [showHouse, setShowHouse] = useState(true);
+  const [showFather, setShowFather] = useState(true);
+  const [showMother, setShowMother] = useState(true);
+  const [showPlace, setShowPlace] = useState(true);
+  const [showMobile, setShowMobile] = useState(true);
+  const [showAdmission, setShowAdmission] = useState(false);
   const [labelClass, setLabelClass] = useState('Class');
-  const [labelDivision, setLabelDivision] = useState('Division');
+  const [labelHouse, setLabelHouse] = useState('House');
+  const [labelFather, setLabelFather] = useState('Father');
+  const [labelMother, setLabelMother] = useState('Mother');
+  const [labelPlace, setLabelPlace] = useState('Place');
+  const [labelMobile, setLabelMobile] = useState('Mobile');
+  const [labelAdmission, setLabelAdmission] = useState('Admission No');
+  const [authorityLabel, setAuthorityLabel] = useState('Issuing Authority');
 
   const [students, setStudents] = useState<StudentRow[]>(DEFAULT_STUDENTS);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -118,11 +131,15 @@ export function IdCardStudio() {
           const admission_no = norm['admissionno'] || norm['admissionnumber'] || norm['admission_no'] || norm['admno'] || norm['id'] || norm['rollno'] || '';
           const class_name = norm['class'] || norm['classname'] || norm['class_name'] || '';
           const division = norm['division'] || norm['section'] || norm['div'] || '';
+          const house = norm['house'] || norm['studenthouse'] || '';
+          const father_name = norm['father'] || norm['fathername'] || norm['father_name'] || '';
+          const mother_name = norm['mother'] || norm['mothername'] || norm['mother_name'] || '';
+          const place = norm['place'] || norm['studentplace'] || norm['address'] || '';
+          const mobile = norm['mobile'] || norm['phone'] || norm['contact'] || '';
           const dob = norm['dob'] || norm['dateofbirth'] || '';
           const blood_group = norm['bloodgroup'] || norm['blood_group'] || '';
-          const phone = norm['phone'] || norm['mobile'] || '';
           const photoFileName = norm['photo'] || norm['photofilename'] || norm['photo_filename'] || '';
-          return { id: `r${i+1}`, name, admission_no, class_name, division, dob, blood_group, phone, photoFileName, photoMatch: 'missing' as const };
+          return { id: `r${i+1}`, name, admission_no, class_name, division, house, father_name, mother_name, place, mobile, dob, blood_group, photoFileName, photoMatch: 'missing' as const };
         })
         .filter(r => r.name || r.admission_no);
       if (!rows.length) { setCsvError('No valid rows found. Expected columns like name, admission_no, class, division.'); return; }
@@ -232,64 +249,77 @@ export function IdCardStudio() {
         // background
         doc.setFillColor(255, 255, 255);
         doc.rect(0, 0, W, H, 'F');
-        // header band
+        // header
         doc.setFillColor(accent);
         doc.rect(0, 0, W, 18, 'F');
-        // accent strip
         doc.setFillColor(accent2);
-        doc.rect(0, 18, W, 2, 'F');
+        doc.rect(0, 18, W, 1.8, 'F');
 
-        // logo
         if (logoDataUrl) {
-          try { const fmt = logoDataUrl.includes('image/png') ? 'PNG' : 'JPEG'; doc.addImage(logoDataUrl, fmt, 3, 3.5, 10, 10, undefined, 'FAST'); } catch {}
+          try { const fmt = logoDataUrl.includes('image/png') ? 'PNG' : 'JPEG'; doc.addImage(logoDataUrl, fmt, 3, 3, 11, 11, undefined, 'FAST'); } catch {}
         }
-        // school name
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        const nameX = logoDataUrl ? 15 : 5;
-        doc.text((schoolName || 'SCHOOL NAME').toUpperCase(), nameX, 7, { maxWidth: W - nameX - 3 });
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(4.5);
-        doc.text(schoolTagline || '', nameX, 11, { maxWidth: W - nameX - 3 });
-        doc.text(schoolAddress || '', nameX, 14.5, { maxWidth: W - nameX - 3 });
-
-        // photo box
-        const photoX = 18, photoY = 25, photoW = 24, photoH = 30;
-        doc.setDrawColor(220);
-        doc.setFillColor(245, 245, 245);
-        doc.roundedRect(photoX, photoY, photoW, photoH, 1.5, 1.5, 'FD');
-        if (showPhoto && s.photoDataUrl) {
-          try { const fmt = s.photoDataUrl.includes('image/png') ? 'PNG' : 'JPEG'; doc.addImage(s.photoDataUrl, fmt, photoX, photoY, photoW, photoH, undefined, 'FAST'); } catch {}
-        } else if (showPhoto) {
-          doc.setTextColor(160);
-          doc.setFontSize(5);
-          doc.text('PHOTO', photoX + 7, photoY + 16);
+        doc.setFontSize(7.2);
+        const nameX = logoDataUrl ? 16 : 5;
+        doc.text((schoolName || 'SCHOOL NAME').toUpperCase(), nameX, 8, { maxWidth: W - nameX - 3 });
+        if (schoolTagline) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(4.2);
+          doc.text(schoolTagline, nameX, 12.5, { maxWidth: W - nameX - 3 });
         }
 
-        // student details
-        let y = 61;
-        doc.setTextColor(40, 40, 40);
+        // photo left
+        const photoX = 4.5, photoY = 25, photoW = 20, photoH = 26;
+        if (showPhoto) {
+          doc.setDrawColor(220);
+          doc.setFillColor(245, 245, 245);
+          doc.roundedRect(photoX, photoY, photoW, photoH, 1.5, 1.5, 'FD');
+          if (s.photoDataUrl) {
+            try { const fmt = s.photoDataUrl.includes('image/png') ? 'PNG' : 'JPEG'; doc.addImage(s.photoDataUrl, fmt, photoX, photoY, photoW, photoH, undefined, 'FAST'); } catch {}
+          } else {
+            doc.setTextColor(160); doc.setFontSize(4.5); doc.text('PHOTO', photoX + 5.5, photoY + 14);
+          }
+        }
+
+        // details right
+        const tx = showPhoto ? 28 : 6;
+        let y = 28;
+        doc.setTextColor(30, 30, 30);
         if (showName) {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.text(s.name || 'Student Name', W / 2, y, { align: 'center', maxWidth: W - 10 });
-          y += 6;
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+          const nm = doc.splitTextToSize((s.name || 'STUDENT NAME').toUpperCase(), W - tx - 4);
+          doc.text(nm, tx, y);
+          y += (Array.isArray(nm) ? nm.length : 1) * 4 + 2;
         }
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(5.8);
-        const lines: string[] = [];
-        if (showAdmission) lines.push(`${labelAdmission}: ${s.admission_no || '-'}`);
-        if (showClass) lines.push(`${labelClass}: ${s.class_name || '-'}`);
-        if (showDivision) lines.push(`${labelDivision}: ${s.division || '-'}`);
-        lines.forEach((line) => { doc.text(line, W / 2, y, { align: 'center', maxWidth: W - 10 }); y += 4.5; });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(5.2);
+        const rows: Array<[string, string]> = [];
+        if (showClass) rows.push([labelClass, s.class_name || '-']);
+        if (showHouse) rows.push([labelHouse, s.house || '-']);
+        if (showFather) rows.push([labelFather, s.father_name || '-']);
+        if (showMother) rows.push([labelMother, s.mother_name || '-']);
+        if (showPlace) rows.push([labelPlace, s.place || '-']);
+        if (showMobile) rows.push([labelMobile, s.mobile || '-']);
+        if (showAdmission) rows.push([labelAdmission, s.admission_no || '-']);
+        rows.forEach(([k,v]) => {
+          doc.setFont('helvetica', 'bold'); doc.text(`${k} :`, tx, y);
+          doc.setFont('helvetica', 'normal'); doc.text(String(v), tx + 14, y, { maxWidth: W - tx - 18 });
+          y += 4.2;
+        });
+
+        // issuing authority
+        doc.setDrawColor(120);
+        doc.line(W - 28, H - 18, W - 5, H - 18);
+        doc.setFontSize(4); doc.setTextColor(70);
+        doc.text(authorityLabel || 'Issuing Authority', W - 16.5, H - 15.5, { align: 'center' });
 
         // footer
         doc.setFillColor(accent);
         doc.rect(0, H - 10, W, 10, 'F');
         doc.setTextColor(255,255,255);
-        doc.setFontSize(4.2);
-        doc.text(schoolContact || '', W / 2, H - 4.5, { align: 'center', maxWidth: W - 8 });
+        doc.setFontSize(3.8);
+        doc.text(schoolAddress || '', W / 2, H - 6.3, { align: 'center', maxWidth: W - 8 });
+        doc.text(schoolContact || '', W / 2, H - 2.8, { align: 'center', maxWidth: W - 8 });
       };
 
       for (let i = 0; i < students.length; i++) {
@@ -346,14 +376,23 @@ export function IdCardStudio() {
               <div className="space-y-2">
                 <Toggle label="Photo" checked={showPhoto} onChange={setShowPhoto} />
                 <Toggle label="Student name" checked={showName} onChange={setShowName} />
-                <Toggle label="Admission No" checked={showAdmission} onChange={setShowAdmission} />
                 <Toggle label="Class" checked={showClass} onChange={setShowClass} />
-                <Toggle label="Division" checked={showDivision} onChange={setShowDivision} />
+                <Toggle label="House" checked={showHouse} onChange={setShowHouse} />
+                <Toggle label="Father" checked={showFather} onChange={setShowFather} />
+                <Toggle label="Mother" checked={showMother} onChange={setShowMother} />
+                <Toggle label="Place" checked={showPlace} onChange={setShowPlace} />
+                <Toggle label="Mobile" checked={showMobile} onChange={setShowMobile} />
+                <Toggle label="Admission No" checked={showAdmission} onChange={setShowAdmission} />
               </div>
               <div className="mt-3 grid grid-cols-1 gap-2">
-                <Field label="Admission label" value={labelAdmission} onChange={setLabelAdmission} />
                 <Field label="Class label" value={labelClass} onChange={setLabelClass} />
-                <Field label="Division label" value={labelDivision} onChange={setLabelDivision} />
+                <Field label="House label" value={labelHouse} onChange={setLabelHouse} />
+                <Field label="Father label" value={labelFather} onChange={setLabelFather} />
+                <Field label="Mother label" value={labelMother} onChange={setLabelMother} />
+                <Field label="Place label" value={labelPlace} onChange={setLabelPlace} />
+                <Field label="Mobile label" value={labelMobile} onChange={setLabelMobile} />
+                <Field label="Admission label" value={labelAdmission} onChange={setLabelAdmission} />
+                <Field label="Authority label" value={authorityLabel} onChange={setAuthorityLabel} />
               </div>
             </div>
           </div>
@@ -373,39 +412,52 @@ export function IdCardStudio() {
           <div className="mt-6 flex justify-center">
             <div className="rounded-[18px] border border-gray-200 bg-gray-100 p-4 shadow-inner">
               {/* Card preview 60:92 aspect */}
-              <div className="relative overflow-hidden rounded-[10px] bg-white shadow-xl" style={{ width: 280, height: 429 }}>
-                <div style={{ backgroundColor: accent, height: 84 }} className="relative px-4 pt-3 text-white">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-md bg-white/15">
+              <div className="relative overflow-hidden rounded-[10px] bg-white shadow-xl" style={{ width: 300, height: 460 }}>
+                <div style={{ backgroundColor: accent }} className="relative px-4 py-3 text-white">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md bg-white/15">
                       {logoDataUrl ? <img src={logoDataUrl} alt="Logo" className="h-full w-full object-contain" /> : <span className="text-[9px] opacity-70">LOGO</span>}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[12px] font-extrabold uppercase leading-tight tracking-wide">{schoolName || 'SCHOOL NAME'}</p>
-                      <p className="mt-1 text-[8px] opacity-90">{schoolTagline}</p>
-                      <p className="text-[7px] opacity-80">{schoolAddress}</p>
-                    </div>
-                  </div>
-                  <div style={{ backgroundColor: accent2 }} className="absolute bottom-0 left-0 right-0 h-2" />
-                </div>
-
-                <div className="px-5 pt-5">
-                  {showPhoto && (
-                    <div className="mx-auto flex h-36 w-28 items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-gray-100">
-                      {selected?.photoDataUrl ? <img src={selected.photoDataUrl} alt={selected.name} className="h-full w-full object-cover" /> : <User className="h-10 w-10 text-gray-300" />}
-                    </div>
-                  )}
-                  <div className="mt-5 text-center">
-                    {showName && <p className="text-[18px] font-extrabold text-gray-900">{selected?.name || 'Student Name'}</p>}
-                    <div className="mt-3 space-y-1 text-[11px] text-gray-700">
-                      {showAdmission && <p><span className="font-semibold">{labelAdmission}:</span> {selected?.admission_no || '-'}</p>}
-                      {showClass && <p><span className="font-semibold">{labelClass}:</span> {selected?.class_name || '-'}</p>}
-                      {showDivision && <p><span className="font-semibold">{labelDivision}:</span> {selected?.division || '-'}</p>}
+                      <p className="text-[13px] font-black uppercase leading-tight tracking-wide">{schoolName || 'SCHOOL NAME'}</p>
+                      {schoolTagline && <p className="mt-0.5 text-[8px] opacity-90">{schoolTagline}</p>}
                     </div>
                   </div>
                 </div>
+                <div style={{ backgroundColor: accent2, height: 4 }} />
 
-                <div style={{ backgroundColor: accent }} className="absolute bottom-0 left-0 right-0 px-3 py-2 text-center text-[8px] text-white">
-                  {schoolContact}
+                <div className="px-4 pt-5">
+                  <div className="flex gap-4">
+                    {showPhoto && (
+                      <div className="flex h-32 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-gray-100">
+                        {selected?.photoDataUrl ? <img src={selected.photoDataUrl} alt={selected.name} className="h-full w-full object-cover" /> : <User className="h-10 w-10 text-gray-300" />}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      {showName && <p className="text-[18px] font-black uppercase leading-tight text-gray-900">{selected?.name || 'STUDENT NAME'}</p>}
+                      <div className="mt-3 space-y-1.5 text-[10px] text-gray-800">
+                        {showClass && <p><span className="font-semibold">{labelClass} :</span> {selected?.class_name || '-'}</p>}
+                        {showHouse && <p><span className="font-semibold">{labelHouse} :</span> {selected?.house || '-'}</p>}
+                        {showFather && <p><span className="font-semibold">{labelFather} :</span> {selected?.father_name || '-'}</p>}
+                        {showMother && <p><span className="font-semibold">{labelMother} :</span> {selected?.mother_name || '-'}</p>}
+                        {showPlace && <p><span className="font-semibold">{labelPlace} :</span> {selected?.place || '-'}</p>}
+                        {showMobile && <p><span className="font-semibold">{labelMobile} :</span> {selected?.mobile || '-'}</p>}
+                        {showAdmission && <p><span className="font-semibold">{labelAdmission} :</span> {selected?.admission_no || '-'}</p>}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-8 flex justify-end">
+                    <div className="text-center">
+                      <div className="h-8 w-28 border-b border-gray-400" />
+                      <p className="mt-1 text-[9px] text-gray-600">{authorityLabel}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ backgroundColor: accent }} className="absolute bottom-0 left-0 right-0 px-3 py-2 text-center text-[8px] leading-relaxed text-white">
+                  <p>{schoolAddress}</p>
+                  <p>{schoolContact}</p>
                 </div>
               </div>
             </div>
