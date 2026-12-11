@@ -1,5 +1,5 @@
 /**
- * Shop catalog — DEMO DATA generated from Femorae_Product_Catalogue.xlsx.
+ * Shop catalog — generated from website/src/lib/Femorae_Product_Catalogue.xlsx
  * Prices are not set yet (enquiry). Update variant priceFromPaise (paise) when ready.
  */
 
@@ -192,7 +192,7 @@ export const products: ShopProduct[] = [
       "school"
     ],
     "status": "published",
-    "isFeatured": true,
+    "isFeatured": false,
     "isDemo": true,
     "accent": "from-orange-100 via-amber-50 to-white",
     "icon": "pouch"
@@ -229,7 +229,7 @@ export const products: ShopProduct[] = [
       "school"
     ],
     "status": "published",
-    "isFeatured": true,
+    "isFeatured": false,
     "isDemo": true,
     "accent": "from-orange-100 via-amber-50 to-white",
     "icon": "pouch"
