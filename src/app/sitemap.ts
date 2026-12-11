@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/shop',
     '/enquiry',
     '/templates',
+    '/studio',
     '/how-it-works',
     '/about',
     '/contact',

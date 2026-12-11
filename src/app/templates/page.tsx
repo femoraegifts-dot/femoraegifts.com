@@ -110,13 +110,14 @@ function TemplateCard({ template }: { template: TemplatePreview }) {
           </li>
         ))}
       </ul>
-      <Link
-        href={`/enquiry?product=custom-id-card&model=${encodeURIComponent('Resin ID Card')}`}
-        className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-primary-700 hover:text-primary-800"
-      >
-        Quote this layout
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Link>
+      <div className="mt-auto flex items-center gap-4 pt-4">
+        <Link href="/studio" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:text-primary-800">
+          Customize in Studio <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+        <Link href={`/enquiry?product=custom-id-card&model=${encodeURIComponent('Resin ID Card')}`} className="text-sm font-medium text-gray-500 hover:text-gray-700">
+          Quote
+        </Link>
+      </div>
     </article>
   );
 }
