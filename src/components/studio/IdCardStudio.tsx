@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, ImagePlus, FileSpreadsheet, Download, CheckCircle2, AlertCircle, Type, User, Plus, Trash2, Copy } from 'lucide-react';
 
 type StudentRow = { id: string; [k: string]: string | undefined; name: string; admission_no: string; photoDataUrl?: string; photoMatch?: 'auto'|'manual'|'missing' };
 type FieldDef = { key: string; label: string };
-type ItemType = 'text' | 'field' | 'photo' | 'image';
+type ItemType = 'text' | 'field' | 'photo' | 'image' | 'table';
 type Item = {
   id: string; type: ItemType; x: number; y: number; w: number; h: number;
   text?: string; fieldKey?: string; label?: string;
@@ -20,6 +20,16 @@ type Item = {
   imgScale?: number;
   imgOffsetX?: number;
   imgOffsetY?: number;
+  rotation?: number;
+  // table
+  tableRows?: string[]; // field keys in order
+  tableCols?: 1|2; // 1=value only, 2=label+value
+  tableShowLabel?: boolean;
+  tableFill?: string;
+  tableStroke?: string;
+  tableStrokeWidth?: number;
+  tablePadding?: number;
+  tableRowHeight?: number;
 };
 
 type BgTemplate = { id: string; name: string; src?: string; note?: string };
@@ -57,16 +67,31 @@ export function IdCardStudio() {
   const [students, setStudents] = useState<StudentRow[]>(DEFAULT_STUDENTS);
   const [selectedStudent, setSelectedStudent] = useState(0);
   const [items, setItems] = useState<Item[]>([
-    { id:'t1', type:'text', x:20, y:6, w:260, h:28, text:'SCHOOL NAME', fontFamily:'helvetica', fontSize:20, color:'#1f2937', fontWeight:'bold', align:'center' },
-    { id:'p1', type:'photo', x:20, y:80, w:90, h:110, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left' },
-    { id:'f_name', type:'field', x:130, y:85, w:150, h:24, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:16, color:'#1f2937', fontWeight:'bold', align:'left' },
-    { id:'f_class', type:'field', x:130, y:120, w:150, h:18, fieldKey:'class', label:'Class', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left' },
+    { id:'t1', type:'text', x:20, y:6, w:260, h:28, text:'SCHOOL NAME', fontFamily:'helvetica', fontSize:20, color:'#1f2937', fontWeight:'bold', align:'center', rotation:0 },
+    { id:'p1', type:'photo', x:20, y:80, w:90, h:110, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', shape:'rect', strokeColor:'#d1d5db', strokeWidth:1, radius:6, imgScale:1, imgOffsetX:0,imgOffsetY:0,rotation:0 },
+    { id:'f_name', type:'field', x:130, y:85, w:150, h:24, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:16, color:'#1f2937', fontWeight:'bold', align:'left', rotation:0 },
+    { id:'f_class', type:'field', x:130, y:120, w:150, h:18, fieldKey:'class', label:'Class', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
   ]);
   const [selectedId, setSelectedId] = useState<string | null>('t1');
+  const historyRef = useRef<Item[][]>([]);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const pushHistory = () => { historyRef.current.push(JSON.parse(JSON.stringify(itemsRef.current))); if (historyRef.current.length > 80) historyRef.current.shift(); };
+  const undo = () => { const prev = historyRef.current.pop(); if (prev) setItems(prev); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target as HTMLElement)?.isContentEditable) return;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [photoReport, setPhotoReport] = useState<{matched:number;missing:number;extras:string[];duplicates:string[]}|null>(null);
   const [generating, setGenerating] = useState(false);
   const [generateMsg, setGenerateMsg] = useState<string | null>(null);
+  const [guides, setGuides] = useState<{x?:number;y?:number}>({});
 
   const dragRef = useRef<{id:string; ox:number; oy:number; mode:'move'|'resize'}|null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -83,33 +108,43 @@ export function IdCardStudio() {
 
   const stats = useMemo(()=>{ const matched=students.filter(s=>!!s.photoDataUrl).length; return {total:students.length,matched,missing:students.length-matched}; },[students]);
 
-  const addText = () => { const id=`t_${Date.now()}`; setItems(p=>[...p,{id,type:'text',x:30,y:30,w:180,h:24,text:'New text',fontFamily:'helvetica',fontSize:12,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
-  const addPhoto = () => { const id=`p_${Date.now()}`; setItems(p=>[...p,{id,type:'photo',x:20,y:80,w:90,h:110,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:1,radius:6,imgScale:1,imgOffsetX:0,imgOffsetY:0}]); setSelectedId(id); };
-  const addFieldItem = (field:FieldDef) => { const id=`f_${field.key}_${Date.now()}`; setItems(p=>[...p,{id,type:'field',x:130,y:120,w:150,h:20,fieldKey:field.key,label:field.label,showLabel:true,icon:'none',fontFamily:'helvetica',fontSize:11,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
+  const addText = () => { pushHistory(); const id=`t_${Date.now()}`; setItems(p=>[...p,{id,type:'text',x:30,y:30,w:180,h:24,text:'New text',fontFamily:'helvetica',fontSize:12,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0}]); setSelectedId(id); };
+  const addPhoto = () => { pushHistory(); const id=`p_${Date.now()}`; setItems(p=>[...p,{id,type:'photo',x:20,y:80,w:90,h:110,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:1,radius:6,imgScale:1,imgOffsetX:0,imgOffsetY:0,rotation:0}]); setSelectedId(id); };
+  const addTable = () => { pushHistory(); const id=`tbl_${Date.now()}`; setItems(p=>[...p,{id,type:'table',x:120,y:120,w:160,h:80,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0,tableRows: fields.slice(0,4).map(f=>f.key), tableCols:2, tableShowLabel:true, tableFill:'#ffffff', tableStroke:'#9ca3af', tableStrokeWidth:1, tablePadding:4, tableRowHeight:20 }]); setSelectedId(id); };
+  const addFieldItem = (field:FieldDef) => { pushHistory(); const id=`f_${field.key}_${Date.now()}`; setItems(p=>[...p,{id,type:'field',x:130,y:120,w:150,h:20,fieldKey:field.key,label:field.label,showLabel:true,icon:'none',fontFamily:'helvetica',fontSize:11,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0}]); setSelectedId(id); };
   const addImageItem = () => { setPendingImageItem(true); imageItemRef.current?.click(); };
 
-  const onImageItemFile = async (file?: File|null) => { if(!file) return; const dataUrl=await readFileAsDataUrl(file); const id=`img_${Date.now()}`; setItems(p=>[...p,{id,type:'image',x:10,y:10,w:60,h:30,dataUrl,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:0,radius:4,imgScale:1,imgOffsetX:0,imgOffsetY:0}]); setSelectedId(id); setPendingImageItem(false); };
+  const onImageItemFile = async (file?: File|null) => { if(!file) return; pushHistory(); const dataUrl=await readFileAsDataUrl(file); const id=`img_${Date.now()}`; setItems(p=>[...p,{id,type:'image',x:10,y:10,w:60,h:30,dataUrl,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:0,radius:4,imgScale:1,imgOffsetX:0,imgOffsetY:0,rotation:0}]); setSelectedId(id); setPendingImageItem(false); };
   const replaceSelectedImage = async (file?: File|null) => { if(!file || !selectedItem || selectedItem.type!=='image') return; const dataUrl=await readFileAsDataUrl(file); updateItem(selectedItem.id,{dataUrl}); };
 
   const updateItem = (id:string, patch:Partial<Item>) => setItems(prev=>prev.map(i=>i.id===id?{...i,...patch}:i));
-  const deleteSelected = () => { if(!selectedId) return; setItems(prev=>prev.filter(i=>i.id!==selectedId)); setSelectedId(null); };
-  const duplicateSelected = () => { if(!selectedItem) return; const id=`${selectedItem.type}_${Date.now()}`; setItems(prev=>[...prev,{...selectedItem,id,x:selectedItem.x+10,y:selectedItem.y+10}]); setSelectedId(id); };
+  const deleteSelected = () => { if(!selectedId) return; pushHistory(); setItems(prev=>prev.filter(i=>i.id!==selectedId)); setSelectedId(null); };
+  const duplicateSelected = () => { if(!selectedItem) return; pushHistory(); const id=`${selectedItem.type}_${Date.now()}`; setItems(prev=>[...prev,{...selectedItem,id,x:selectedItem.x+10,y:selectedItem.y+10}]); setSelectedId(id); };
 
   const onPointerDown = (e: React.PointerEvent, id:string, mode:'move'|'resize') => {
     e.stopPropagation(); e.preventDefault();
     const item = items.find(i=>i.id===id); if(!item) return;
     const rect = canvasRef.current?.getBoundingClientRect(); if(!rect) return;
     setSelectedId(id);
-    dragRef.current = { id, mode, ox: e.clientX - rect.left - item.x, oy: e.clientY - rect.top - item.y };
+    pushHistory(); dragRef.current = { id, mode, ox: e.clientX - rect.left - item.x, oy: e.clientY - rect.top - item.y };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const d = dragRef.current; if(!d) return;
     const rect = canvasRef.current?.getBoundingClientRect(); if(!rect) return;
-    const item = items.find(i=>i.id===d.id); if(!item) return;
+    const item = itemsRef.current.find(i=>i.id===d.id); if(!item) return;
     if (d.mode==='move') {
-      const x = Math.min(CARD_W - 20, Math.max(0, e.clientX - rect.left - d.ox));
-      const y = Math.min(CARD_H - 20, Math.max(0, e.clientY - rect.top - d.oy));
+      let x = Math.min(CARD_W - 20, Math.max(0, e.clientX - rect.left - d.ox));
+      let y = Math.min(CARD_H - 20, Math.max(0, e.clientY - rect.top - d.oy));
+      // snap to grid/center/other items
+      const snap = 5;
+      const gx: number[] = [0, CARD_W/2 - item.w/2, CARD_W - item.w];
+      const gy: number[] = [0, CARD_H/2 - item.h/2, CARD_H - item.h];
+      itemsRef.current.forEach(o => { if(o.id===d.id) return; gx.push(o.x, o.x+o.w, o.x+o.w/2 - item.w/2); gy.push(o.y, o.y+o.h, o.y+o.h/2 - item.h/2); });
+      let snappedX: number|undefined; let snappedY: number|undefined;
+      for(const v of gx){ if(Math.abs(x-v) <= snap){ x=v; snappedX=v; break; } }
+      for(const v of gy){ if(Math.abs(y-v) <= snap){ y=v; snappedY=v; break; } }
+      setGuides({x: snappedX !== undefined ? snappedX : undefined, y: snappedY !== undefined ? snappedY : undefined});
       updateItem(d.id,{x,y});
     } else {
       const w = Math.max(30, e.clientX - rect.left - item.x);
@@ -117,7 +152,7 @@ export function IdCardStudio() {
       updateItem(d.id,{w,h});
     }
   };
-  const onPointerUp = () => { dragRef.current = null; };
+  const onPointerUp = () => { dragRef.current = null; setGuides({}); };
 
   const onCsvUpload = async (file?: File|null) => {
     if(!file) return; setCsvError(null);
@@ -211,6 +246,37 @@ export function IdCardStudio() {
             if(s.photoDataUrl){ try{ const fmt=s.photoDataUrl.includes('image/png')?'PNG':'JPEG'; doc.addImage(s.photoDataUrl,fmt,x,y,w,h,undefined,'FAST'); }catch{} }
             else { doc.setTextColor(160); doc.setFontSize(5); doc.text('PHOTO', x+w/2, y+h/2, {align:'center'}); }
           }
+          if(item.type==='table'){
+            const rows = (item.tableRows||[]).map(k => fields.find(f=>f.key===k) || {key:k,label:prettyLabel(k)});
+            const cols = item.tableCols || 2;
+            const rh = ((item.tableRowHeight||20)/CARD_H)*H;
+            const pad = ((item.tablePadding||4)/CARD_W)*W;
+            const stroke = hexToRgb(item.tableStroke||'#9ca3af');
+            const fill = hexToRgb(item.tableFill||'#ffffff');
+            doc.setDrawColor(stroke.r,stroke.g,stroke.b);
+            doc.setLineWidth(Math.max(0.1,(item.tableStrokeWidth||1)*0.2));
+            rows.forEach((f,ri)=>{
+              const ry = y + ri*rh;
+              const rowH = rh;
+              // fill
+              doc.setFillColor(fill.r,fill.g,fill.b);
+              doc.rect(x, ry, w, rowH, 'FD');
+              const val = String((s as any)[f.key] || '-');
+              doc.setTextColor(hexToRgb(item.color).r, hexToRgb(item.color).g, hexToRgb(item.color).b);
+              doc.setFont(item.fontFamily, item.fontWeight==='bold'?'bold':'normal');
+              doc.setFontSize(Math.max(5,item.fontSize*0.5));
+              if(cols===2){
+                const lx = x + pad; const vx = x + w*0.45 + pad;
+                doc.rect(x, ry, w*0.45, rowH, 'S');
+                doc.setFont(item.fontFamily,'bold');
+                doc.text(f.label, lx, ry + rowH*0.65, {maxWidth:w*0.45-pad*2});
+                doc.setFont(item.fontFamily,'normal');
+                doc.text(val, vx, ry + rowH*0.65, {maxWidth:w*0.55-pad*2, align:item.align});
+              } else {
+                doc.text(val, x+pad, ry + rowH*0.65, {maxWidth:w-pad*2, align:item.align});
+              }
+            });
+          }
           if(item.type==='text' || item.type==='field'){
             const value = item.type==='field' ? (s[item.fieldKey||''] || '') : (item.text||'');
             const iconMap: any = { phone:'Tel ', mail:'@ ', location:'Loc ', user:'', id:'# ', none:'' };
@@ -224,9 +290,11 @@ export function IdCardStudio() {
             doc.setFontSize(Math.max(5, item.fontSize*0.5));
             const lines = doc.splitTextToSize(txt || '', Math.max(5,w));
             let ty = y + Math.max(3, item.fontSize*0.35);
+            const angle = -(item.rotation || 0);
             for(const line of lines.slice(0,8)){
               const tx = item.align==='center' ? x+w/2 : item.align==='right' ? x+w-1 : x+0.5;
-              doc.text(String(line), tx, ty, {align:item.align, maxWidth:Math.max(5,w)});
+              if (angle) doc.text(String(line), tx, ty, {align:item.align, maxWidth:Math.max(5,w), angle});
+              else doc.text(String(line), tx, ty, {align:item.align, maxWidth:Math.max(5,w)});
               ty += Math.max(3, item.fontSize*0.35);
             }
           }
@@ -268,7 +336,9 @@ export function IdCardStudio() {
             <button type="button" onClick={addText} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2"><Type className="h-4 w-4"/>Text</button>
             <button type="button" onClick={addPhoto} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2"><User className="h-4 w-4"/>Photo</button>
             <button type="button" onClick={addImageItem} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2"><ImagePlus className="h-4 w-4"/>Logo/Image</button>
+            <button type="button" onClick={addTable} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2">▦ Table</button>
             <button type="button" onClick={duplicateSelected} disabled={!selectedItem} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2 disabled:opacity-40"><Copy className="h-4 w-4"/>Duplicate</button>
+            <button type="button" onClick={undo} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50">Undo (⌘Z)</button>
           </div>
           <input ref={imageItemRef} type="file" accept="image/*" className="hidden" onChange={async (e)=>{ await onImageItemFile(e.target.files?.[0]); e.target.value=''; }} />
 
@@ -314,6 +384,8 @@ export function IdCardStudio() {
             <div ref={canvasRef} className="relative bg-white shadow-xl border border-gray-300 overflow-hidden" style={{ width: CARD_W, height: CARD_H }}
               onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onPointerDown={()=>setSelectedId(null)}>
               {bg.src ? <img src={bg.src} alt="background" className="absolute inset-0 h-full w-full object-cover pointer-events-none select-none" /> : <div className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{backgroundImage:'linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg,#000 1px, transparent 1px)', backgroundSize:'20px 20px'}} />}
+              {guides.x !== undefined && <div className="pointer-events-none absolute top-0 bottom-0 border-l border-primary-500/70" style={{left: guides.x}} />}
+              {guides.y !== undefined && <div className="pointer-events-none absolute left-0 right-0 border-t border-primary-500/70" style={{top: guides.y}} />}
               {items.map(item => {
                 const isSel = item.id===selectedId;
                 const value = item.type==='field' ? (selected?.[item.fieldKey||''] || '') : (item.text||'');
@@ -322,7 +394,8 @@ export function IdCardStudio() {
                 const display = item.type==='field'
                   ? `${iconPrefix}${item.showLabel === false ? '' : `${item.label || prettyLabel(item.fieldKey||'')}: `}${value || '—'}`
                   : `${iconPrefix}${value}`;
-                const commonStyle: any = { left:item.x, top:item.y, width:item.w, height:item.h };
+                const tableAutoH = item.type==='table' ? Math.max(20, ((item.tableRows||[]).length) * (item.tableRowHeight||20)) : item.h;
+                const commonStyle: any = { left:item.x, top:item.y, width:item.w, height: item.type==='table' ? tableAutoH : item.h, transform:`rotate(${item.rotation||0}deg)`, transformOrigin:'center center' };
                 const shapeStyle: any = { borderRadius: item.shape==='circle' ? '9999px' : `${item.radius ?? 0}px`, border: `${item.strokeWidth ?? 0}px solid ${item.strokeColor || '#d1d5db'}` };
                 const imgStyle: any = { transform: `translate(${item.imgOffsetX ?? 0}%, ${item.imgOffsetY ?? 0}%) scale(${item.imgScale ?? 1})`, transformOrigin:'center center' };
                 return (
@@ -339,6 +412,26 @@ export function IdCardStudio() {
                         {item.dataUrl ? <img src={item.dataUrl} alt="img" className="h-full w-full object-contain" style={imgStyle} /> : <span className="text-[10px] text-gray-400">Image</span>}
                       </div>
                     )}
+                    {item.type==='table' && (() => {
+                      const rows = (item.tableRows||[]).map(k => fields.find(f=>f.key===k) || {key:k,label:prettyLabel(k)});
+                      const cols = item.tableCols || 2;
+                      const rh = item.tableRowHeight || 20;
+                      const autoH = Math.max(20, rows.length * rh);
+                      return (
+                        <div className="w-full overflow-hidden" style={{ height: autoH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color }}>
+                          <table className="w-full border-collapse" style={{ background: item.tableFill || '#fff' }}>
+                            <tbody>
+                              {rows.map((f,ri)=> (
+                                <tr key={f.key+ri} style={{ height: rh }}>
+                                  {(cols===2) && <td style={{ border:`${item.tableStrokeWidth||1}px solid ${item.tableStroke||'#999'}`, padding:item.tablePadding||4, fontWeight:700, width:'45%' }}>{f.label}</td>}
+                                  <td style={{ border:`${item.tableStrokeWidth||1}px solid ${item.tableStroke||'#999'}`, padding:item.tablePadding||4, textAlign:item.align }}>{(selected as any)?.[f.key] || '-'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })()}
                     {(item.type==='text' || item.type==='field') && (
                       <div className="h-full w-full overflow-hidden px-0.5" style={{ color:item.color, fontSize:item.fontSize, fontWeight:item.fontWeight, textAlign:item.align, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', lineHeight:1.2 }}>
                         {display || (item.type==='field' ? item.label : 'Text')}
@@ -406,6 +499,41 @@ export function IdCardStudio() {
               {selectedItem.type==='image' && (
                 <button type="button" onClick={()=>{ setSelectedId(selectedItem.id); const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.onchange=async()=>{ const f=(inp.files||[])[0]; if(f){ const d=await readFileAsDataUrl(f); updateItem(selectedItem.id,{dataUrl:d}); } }; inp.click(); }} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50">Replace image</button>
               )}
+              {selectedItem.type==='table' && (
+                <div className="space-y-2 rounded-lg border border-gray-100 p-2">
+                  <p className="text-xs font-semibold text-gray-700">Table (fields auto)</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block"><span className="mb-1 block text-gray-700">Columns</span>
+                      <select value={selectedItem.tableCols||2} onChange={(e)=>updateItem(selectedItem.id,{tableCols:Number(e.target.value) as any})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"><option value={2}>Label + Value</option><option value={1}>Value only</option></select>
+                    </label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Row height</span><input type="number" value={selectedItem.tableRowHeight||20} onChange={(e)=>updateItem(selectedItem.id,{tableRowHeight:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Padding</span><input type="number" value={selectedItem.tablePadding??4} onChange={(e)=>updateItem(selectedItem.id,{tablePadding:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Text align</span>
+                      <select value={selectedItem.align} onChange={(e)=>updateItem(selectedItem.id,{align:e.target.value as any})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+                    </label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Stroke</span><input type="color" value={selectedItem.tableStroke||'#9ca3af'} onChange={(e)=>updateItem(selectedItem.id,{tableStroke:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Stroke W</span><input type="number" min={0} value={selectedItem.tableStrokeWidth??1} onChange={(e)=>updateItem(selectedItem.id,{tableStrokeWidth:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block col-span-2"><span className="mb-1 block text-gray-700">Fill</span><input type="color" value={selectedItem.tableFill||'#ffffff'} onChange={(e)=>updateItem(selectedItem.id,{tableFill:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
+                  </div>
+                  <div className="mt-2">
+                    <p className="mb-1 text-xs text-gray-600">Rows (from CSV fields)</p>
+                    <div className="max-h-40 overflow-auto space-y-1">
+                      {(selectedItem.tableRows||[]).map((k,ri)=>(
+                        <div key={k+ri} className="flex items-center gap-1">
+                          <select value={k} onChange={(e)=>{ const rows=[...(selectedItem.tableRows||[])]; rows[ri]=e.target.value; updateItem(selectedItem.id,{tableRows:rows}); }} className="min-w-0 flex-1 rounded border border-gray-200 px-1 py-1 text-xs">
+                            {fields.map(f=><option key={f.key} value={f.key}>{f.label}</option>)}
+                          </select>
+                          <button type="button" onClick={()=>{ const rows=[...(selectedItem.tableRows||[])]; rows.splice(ri,1); updateItem(selectedItem.id,{tableRows:rows}); }} className="text-red-500 text-xs px-1">✕</button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={()=>updateItem(selectedItem.id,{tableRows:[...(selectedItem.tableRows||[]), fields[0]?.key || 'name']})} className="rounded border border-gray-200 px-2 py-1 text-xs">+ Row</button>
+                      <button type="button" onClick={()=>updateItem(selectedItem.id,{tableRows:fields.map(f=>f.key)})} className="rounded border border-gray-200 px-2 py-1 text-xs">Use all CSV fields</button>
+                    </div>
+                  </div>
+                </div>
+              )}
               {(selectedItem.type==='photo' || selectedItem.type==='image') && (
                 <div className="space-y-2 rounded-lg border border-gray-100 p-2">
                   <p className="text-xs font-semibold text-gray-700">Shape & image fit</p>
@@ -453,6 +581,7 @@ export function IdCardStudio() {
                 <label className="block"><span className="mb-1 block text-gray-700">Y</span><input type="number" value={Math.round(selectedItem.y)} onChange={(e)=>updateItem(selectedItem.id,{y:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
                 <label className="block"><span className="mb-1 block text-gray-700">W</span><input type="number" value={Math.round(selectedItem.w)} onChange={(e)=>updateItem(selectedItem.id,{w:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
                 <label className="block"><span className="mb-1 block text-gray-700">H</span><input type="number" value={Math.round(selectedItem.h)} onChange={(e)=>updateItem(selectedItem.id,{h:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                <label className="block col-span-2"><span className="mb-1 block text-gray-700">Rotate (deg)</span><input type="number" value={Math.round(selectedItem.rotation||0)} onChange={(e)=>updateItem(selectedItem.id,{rotation:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={duplicateSelected} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50">Duplicate</button>
