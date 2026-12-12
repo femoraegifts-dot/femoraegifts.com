@@ -87,11 +87,12 @@ export function IdCardStudio() {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target as HTMLElement)?.isContentEditable) return;
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if ((e.key === 'Backspace' || e.key === 'Delete') && selectedId) { e.preventDefault(); pushHistory(); setItems(prev=>prev.filter(i=>i.id!==selectedId)); setSelectedId(null); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [selectedId]);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [photoReport, setPhotoReport] = useState<{matched:number;missing:number;extras:string[];duplicates:string[]}|null>(null);
   const [generating, setGenerating] = useState(false);
@@ -258,18 +259,29 @@ export function IdCardStudio() {
             const colWs = (item.tableColWidths && item.tableColWidths.length===cols) ? item.tableColWidths.map(cw => (cw/CARD_W)*W) : defaultColW;
             const pad = ((item.tablePadding||4)/CARD_W)*W;
             const stroke = hexToRgb(item.tableStroke||'#9ca3af');
+            const fillOn = item.tableFill && item.tableFill !== 'transparent';
             const fill = hexToRgb(item.tableFill||'#ffffff');
             doc.setDrawColor(stroke.r,stroke.g,stroke.b);
             doc.setLineWidth(Math.max(0.1,(item.tableStrokeWidth||1)*0.2));
             let ry = y;
             rows.forEach((f,ri)=>{
-              const rowH = (((item.tableRowHeights && item.tableRowHeights[ri]) || item.tableRowHeight || 22) / CARD_H) * H;
+              const baseRh = ((item.tableRowHeights && item.tableRowHeights[ri]) || item.tableRowHeight || 0);
               const vals = cols===2 ? [f.label, String((s as any)[f.key] || '-')] : [String((s as any)[f.key] || '-')];
+              // estimate auto height
+              let neededPx = 18;
+              vals.forEach((val,ci)=>{
+                const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
+                const cwPx = ((item.tableColWidths && item.tableColWidths[ci]) || (cols===2?(ci===0?item.w*0.45:item.w*0.55):item.w)) - (item.tablePadding??4)*2 - 2;
+                const charsPerLine = Math.max(3, Math.floor(cwPx / Math.max(6, item.fontSize * 0.55)));
+                const lines = orient==='vertical' ? 1 : Math.max(1, Math.ceil(String(val||'').length / charsPerLine));
+                neededPx = Math.max(neededPx, lines * (item.fontSize*1.3) + (item.tablePadding??4)*2 + 4);
+              });
+              const rowH = (Math.max(baseRh || 0, Math.ceil(neededPx)) / CARD_H) * H;
               let cx = x;
               vals.forEach((val,ci)=>{
                 const cw = colWs[ci] || w/cols;
-                doc.setFillColor(fill.r,fill.g,fill.b);
-                doc.rect(cx, ry, cw, rowH, 'FD');
+                if (fillOn) { doc.setFillColor(fill.r,fill.g,fill.b); doc.rect(cx, ry, cw, rowH, 'FD'); }
+                else { doc.rect(cx, ry, cw, rowH, 'S'); }
                 const align = ((item.tableColAligns && item.tableColAligns[ci]) || item.align || 'left') as any;
                 const v = (item.tableColVAligns && item.tableColVAligns[ci]) || 'middle';
                 const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
@@ -278,7 +290,7 @@ export function IdCardStudio() {
                 doc.setFont(item.fontFamily, (cols===2 && ci===0) ? 'bold' : (item.fontWeight==='bold'?'bold':'normal'));
                 doc.setFontSize(Math.max(5,item.fontSize*0.5));
                 const tx = align==='center' ? cx + cw/2 : align==='right' ? cx + cw - pad : cx + pad;
-                const ty = v==='top' ? ry + pad + 2 : v==='bottom' ? ry + rowH - pad : ry + rowH/2 + 1.5;
+                const ty = v==='top' ? ry + pad + 2.5 : v==='bottom' ? ry + rowH - pad : ry + rowH/2 + 1.5;
                 if (orient==='vertical') {
                   doc.text(String(val), cx + cw/2, ry + rowH/2, {align:'center', maxWidth: rowH-pad*2, angle:90});
                 } else {
@@ -406,7 +418,30 @@ export function IdCardStudio() {
                 const display = item.type==='field'
                   ? `${iconPrefix}${item.showLabel === false ? '' : `${item.label || prettyLabel(item.fieldKey||'')}: `}${value || '—'}`
                   : `${iconPrefix}${value}`;
-                const tableAutoH = item.type==='table' ? Math.max(20, ((item.tableRows||[]).map((_,i)=> (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 22)).reduce((a,b)=>a+b,0)) : item.h;
+                const tableAutoH = (() => {
+                  if (item.type !== 'table') return item.h;
+                  const rows = (item.tableRows||[]).map(k => fields.find(f=>f.key===k) || {key:k,label:prettyLabel(k)});
+                  const cols = item.tableCols || 2;
+                  const defaultColW = cols===2 ? [Math.round(item.w*0.45), Math.round(item.w*0.55)] : [Math.round(item.w)];
+                  const colWs = (item.tableColWidths && item.tableColWidths.length===cols) ? item.tableColWidths : defaultColW;
+                  const pad = item.tablePadding ?? 4;
+                  const rhs = rows.map((f,i)=>{
+                    const base = (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 0;
+                    const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
+                    let needed = 18;
+                    vals.forEach((val, ci) => {
+                      const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
+                      const cw = (colWs[ci] || 80) - pad*2 - 2;
+                      const charsPerLine = Math.max(3, Math.floor(cw / Math.max(6, item.fontSize * 0.55)));
+                      const txt = String(val || '');
+                      const lines = orient==='vertical' ? 1 : Math.max(1, Math.ceil(txt.length / charsPerLine));
+                      const h = lines * (item.fontSize * 1.3) + pad*2 + 4;
+                      needed = Math.max(needed, h);
+                    });
+                    return Math.max(base || 0, Math.ceil(needed));
+                  });
+                  return Math.max(20, rhs.reduce((a,b)=>a+b,0));
+                })();
                 const commonStyle: any = { left:item.x, top:item.y, width:item.w, height: item.type==='table' ? tableAutoH : item.h, transform:`rotate(${item.rotation||0}deg)`, transformOrigin:'center center' };
                 const shapeStyle: any = { borderRadius: item.shape==='circle' ? '9999px' : `${item.radius ?? 0}px`, border: `${item.strokeWidth ?? 0}px solid ${item.strokeColor || '#d1d5db'}` };
                 const imgStyle: any = { transform: `translate(${item.imgOffsetX ?? 0}%, ${item.imgOffsetY ?? 0}%) scale(${item.imgScale ?? 1})`, transformOrigin:'center center' };
@@ -427,14 +462,28 @@ export function IdCardStudio() {
                     {item.type==='table' && (() => {
                       const rows = (item.tableRows||[]).map(k => fields.find(f=>f.key===k) || {key:k,label:prettyLabel(k)});
                       const cols = item.tableCols || 2;
-                      const rowHs = rows.map((_,i)=> (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 22);
-                      const totalH = Math.max(20, rowHs.reduce((a,b)=>a+b,0));
                       const defaultColW = cols===2 ? [Math.round(item.w*0.45), Math.round(item.w*0.55)] : [Math.round(item.w)];
                       const colWs = (item.tableColWidths && item.tableColWidths.length===cols) ? item.tableColWidths : defaultColW;
                       const pad = item.tablePadding ?? 4;
                       const vAlignCss = (v?:string) => v==='top'?'flex-start':v==='bottom'?'flex-end':'center';
+                      const rowHs = rows.map((f, i) => {
+                        const base = (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 0;
+                        const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
+                        let needed = 18;
+                        vals.forEach((val, ci) => {
+                          const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
+                          const cw = (colWs[ci] || 80) - pad*2 - 2;
+                          const charsPerLine = Math.max(3, Math.floor(cw / Math.max(6, item.fontSize * 0.55)));
+                          const txt = String(val || '');
+                          const lines = orient==='vertical' ? 1 : Math.max(1, Math.ceil(txt.length / charsPerLine));
+                          const h = lines * (item.fontSize * 1.3) + pad*2 + 4;
+                          needed = Math.max(needed, h);
+                        });
+                        return Math.max(base || 0, Math.ceil(needed));
+                      });
+                      const totalH = Math.max(20, rowHs.reduce((a,b)=>a+b,0));
                       return (
-                        <div className="w-full" style={{ minHeight: totalH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color, background:item.tableFill||'#fff' }}>
+                        <div className="w-full" style={{ minHeight: totalH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color, background:item.tableFill && item.tableFill !== 'transparent' ? item.tableFill : 'transparent' }}>
                           {rows.map((f,ri)=> {
                             const rh = rowHs[ri] || 22;
                             const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
@@ -546,7 +595,12 @@ export function IdCardStudio() {
                     <label className="block"><span className="mb-1 block text-gray-700">Padding</span><input type="number" value={selectedItem.tablePadding??4} onChange={(e)=>updateItem(selectedItem.id,{tablePadding:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
                     <label className="block"><span className="mb-1 block text-gray-700">Stroke</span><input type="color" value={selectedItem.tableStroke||'#9ca3af'} onChange={(e)=>updateItem(selectedItem.id,{tableStroke:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
                     <label className="block"><span className="mb-1 block text-gray-700">Stroke W</span><input type="number" min={0} value={selectedItem.tableStrokeWidth??1} onChange={(e)=>updateItem(selectedItem.id,{tableStrokeWidth:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
-                    <label className="block col-span-2"><span className="mb-1 block text-gray-700">Fill</span><input type="color" value={selectedItem.tableFill||'#ffffff'} onChange={(e)=>updateItem(selectedItem.id,{tableFill:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
+                    <label className="block col-span-2"><span className="mb-1 block text-gray-700">Fill</span>
+                      <div className="flex gap-2">
+                        <input type="color" value={(!selectedItem.tableFill || selectedItem.tableFill==='transparent') ? '#ffffff' : selectedItem.tableFill} onChange={(e)=>updateItem(selectedItem.id,{tableFill:e.target.value})} className="h-10 w-full rounded border border-gray-200"/>
+                        <button type="button" onClick={()=>updateItem(selectedItem.id,{tableFill:'transparent'})} className={`rounded border px-2 text-xs ${selectedItem.tableFill==='transparent'?'border-primary-500 bg-primary-50':'border-gray-200'}`}>None</button>
+                      </div>
+                    </label>
                   </div>
 
                   <div className="mt-2">
