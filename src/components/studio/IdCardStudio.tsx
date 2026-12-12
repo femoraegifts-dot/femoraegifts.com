@@ -434,19 +434,19 @@ export function IdCardStudio() {
                       const pad = item.tablePadding ?? 4;
                       const vAlignCss = (v?:string) => v==='top'?'flex-start':v==='bottom'?'flex-end':'center';
                       return (
-                        <div className="w-full overflow-hidden" style={{ height: totalH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color, background:item.tableFill||'#fff' }}>
+                        <div className="w-full" style={{ minHeight: totalH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color, background:item.tableFill||'#fff' }}>
                           {rows.map((f,ri)=> {
                             const rh = rowHs[ri] || 22;
                             const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
                             return (
-                              <div key={f.key+ri} style={{ display:'flex', height: rh }}>
+                              <div key={f.key+ri} style={{ display:'flex', minHeight: rh }}>
                                 {vals.map((val,ci)=>{
                                   const align = (item.tableColAligns && item.tableColAligns[ci]) || item.align || 'left';
                                   const vAlign = (item.tableColVAligns && item.tableColVAligns[ci]) || 'middle';
                                   const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
                                   return (
-                                    <div key={ci} style={{ width: colWs[ci] || 80, minWidth:20, border:`${item.tableStrokeWidth??1}px solid ${item.tableStroke||'#999'}`, padding:pad, display:'flex', alignItems:vAlignCss(vAlign), justifyContent: align==='center'?'center':align==='right'?'flex-end':'flex-start', overflow:'hidden', fontWeight: (cols===2 && ci===0) ? 700 : (item.fontWeight as any) }}>
-                                      <span style={{ display:'inline-block', transform: orient==='vertical' ? 'rotate(-90deg)' : 'none', transformOrigin:'center center', whiteSpace: orient==='vertical' ? 'nowrap' : 'normal', lineHeight:1.2, textAlign:align as any }}>{val}</span>
+                                    <div key={ci} style={{ width: colWs[ci] || 80, minWidth:20, border:`${item.tableStrokeWidth??1}px solid ${item.tableStroke||'#999'}`, padding:pad, display:'flex', alignItems:vAlignCss(vAlign), justifyContent: align==='center'?'center':align==='right'?'flex-end':'flex-start', overflow:'visible', fontWeight: (cols===2 && ci===0) ? 700 : (item.fontWeight as any) }}>
+                                      <span style={{ display:'block', width:'100%', transform: orient==='vertical' ? 'rotate(-90deg)' : 'none', transformOrigin:'center center', whiteSpace: orient==='vertical' ? 'nowrap' : 'normal', wordBreak:'break-word', lineHeight:1.25, textAlign:align as any }}>{val}</span>
                                     </div>
                                   );
                                 })}
