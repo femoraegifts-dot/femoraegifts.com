@@ -30,6 +30,11 @@ type Item = {
   tableStrokeWidth?: number;
   tablePadding?: number;
   tableRowHeight?: number;
+  tableRowHeights?: number[];
+  tableColWidths?: number[]; // px for each col
+  tableColAligns?: ('left'|'center'|'right')[];
+  tableColVAligns?: ('top'|'middle'|'bottom')[];
+  tableColOrientations?: ('horizontal'|'vertical')[];
 };
 
 type BgTemplate = { id: string; name: string; src?: string; note?: string };
@@ -110,7 +115,7 @@ export function IdCardStudio() {
 
   const addText = () => { pushHistory(); const id=`t_${Date.now()}`; setItems(p=>[...p,{id,type:'text',x:30,y:30,w:180,h:24,text:'New text',fontFamily:'helvetica',fontSize:12,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0}]); setSelectedId(id); };
   const addPhoto = () => { pushHistory(); const id=`p_${Date.now()}`; setItems(p=>[...p,{id,type:'photo',x:20,y:80,w:90,h:110,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:1,radius:6,imgScale:1,imgOffsetX:0,imgOffsetY:0,rotation:0}]); setSelectedId(id); };
-  const addTable = () => { pushHistory(); const id=`tbl_${Date.now()}`; setItems(p=>[...p,{id,type:'table',x:120,y:120,w:160,h:80,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0,tableRows: fields.slice(0,4).map(f=>f.key), tableCols:2, tableShowLabel:true, tableFill:'#ffffff', tableStroke:'#9ca3af', tableStrokeWidth:1, tablePadding:4, tableRowHeight:20 }]); setSelectedId(id); };
+  const addTable = () => { pushHistory(); const id=`tbl_${Date.now()}`; const rows = fields.slice(0,4).map(f=>f.key); setItems(p=>[...p,{id,type:'table',x:120,y:120,w:170,h:80,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0,tableRows: rows, tableCols:2, tableShowLabel:true, tableFill:'#ffffff', tableStroke:'#9ca3af', tableStrokeWidth:1, tablePadding:4, tableRowHeight:22, tableRowHeights: rows.map(()=>22), tableColWidths:[70,100], tableColAligns:['left','left'], tableColVAligns:['middle','middle'], tableColOrientations:['horizontal','horizontal'] }]); setSelectedId(id); };
   const addFieldItem = (field:FieldDef) => { pushHistory(); const id=`f_${field.key}_${Date.now()}`; setItems(p=>[...p,{id,type:'field',x:130,y:120,w:150,h:20,fieldKey:field.key,label:field.label,showLabel:true,icon:'none',fontFamily:'helvetica',fontSize:11,color:'#1f2937',fontWeight:'normal',align:'left',rotation:0}]); setSelectedId(id); };
   const addImageItem = () => { setPendingImageItem(true); imageItemRef.current?.click(); };
 
@@ -249,32 +254,39 @@ export function IdCardStudio() {
           if(item.type==='table'){
             const rows = (item.tableRows||[]).map(k => fields.find(f=>f.key===k) || {key:k,label:prettyLabel(k)});
             const cols = item.tableCols || 2;
-            const rh = ((item.tableRowHeight||20)/CARD_H)*H;
+            const defaultColW = cols===2 ? [w*0.45, w*0.55] : [w];
+            const colWs = (item.tableColWidths && item.tableColWidths.length===cols) ? item.tableColWidths.map(cw => (cw/CARD_W)*W) : defaultColW;
             const pad = ((item.tablePadding||4)/CARD_W)*W;
             const stroke = hexToRgb(item.tableStroke||'#9ca3af');
             const fill = hexToRgb(item.tableFill||'#ffffff');
             doc.setDrawColor(stroke.r,stroke.g,stroke.b);
             doc.setLineWidth(Math.max(0.1,(item.tableStrokeWidth||1)*0.2));
+            let ry = y;
             rows.forEach((f,ri)=>{
-              const ry = y + ri*rh;
-              const rowH = rh;
-              // fill
-              doc.setFillColor(fill.r,fill.g,fill.b);
-              doc.rect(x, ry, w, rowH, 'FD');
-              const val = String((s as any)[f.key] || '-');
-              doc.setTextColor(hexToRgb(item.color).r, hexToRgb(item.color).g, hexToRgb(item.color).b);
-              doc.setFont(item.fontFamily, item.fontWeight==='bold'?'bold':'normal');
-              doc.setFontSize(Math.max(5,item.fontSize*0.5));
-              if(cols===2){
-                const lx = x + pad; const vx = x + w*0.45 + pad;
-                doc.rect(x, ry, w*0.45, rowH, 'S');
-                doc.setFont(item.fontFamily,'bold');
-                doc.text(f.label, lx, ry + rowH*0.65, {maxWidth:w*0.45-pad*2});
-                doc.setFont(item.fontFamily,'normal');
-                doc.text(val, vx, ry + rowH*0.65, {maxWidth:w*0.55-pad*2, align:item.align});
-              } else {
-                doc.text(val, x+pad, ry + rowH*0.65, {maxWidth:w-pad*2, align:item.align});
-              }
+              const rowH = (((item.tableRowHeights && item.tableRowHeights[ri]) || item.tableRowHeight || 22) / CARD_H) * H;
+              const vals = cols===2 ? [f.label, String((s as any)[f.key] || '-')] : [String((s as any)[f.key] || '-')];
+              let cx = x;
+              vals.forEach((val,ci)=>{
+                const cw = colWs[ci] || w/cols;
+                doc.setFillColor(fill.r,fill.g,fill.b);
+                doc.rect(cx, ry, cw, rowH, 'FD');
+                const align = ((item.tableColAligns && item.tableColAligns[ci]) || item.align || 'left') as any;
+                const v = (item.tableColVAligns && item.tableColVAligns[ci]) || 'middle';
+                const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
+                const rgb = hexToRgb(item.color);
+                doc.setTextColor(rgb.r,rgb.g,rgb.b);
+                doc.setFont(item.fontFamily, (cols===2 && ci===0) ? 'bold' : (item.fontWeight==='bold'?'bold':'normal'));
+                doc.setFontSize(Math.max(5,item.fontSize*0.5));
+                const tx = align==='center' ? cx + cw/2 : align==='right' ? cx + cw - pad : cx + pad;
+                const ty = v==='top' ? ry + pad + 2 : v==='bottom' ? ry + rowH - pad : ry + rowH/2 + 1.5;
+                if (orient==='vertical') {
+                  doc.text(String(val), cx + cw/2, ry + rowH/2, {align:'center', maxWidth: rowH-pad*2, angle:90});
+                } else {
+                  doc.text(String(val), tx, ty, {align, maxWidth: Math.max(4,cw-pad*2)});
+                }
+                cx += cw;
+              });
+              ry += rowH;
             });
           }
           if(item.type==='text' || item.type==='field'){
@@ -394,7 +406,7 @@ export function IdCardStudio() {
                 const display = item.type==='field'
                   ? `${iconPrefix}${item.showLabel === false ? '' : `${item.label || prettyLabel(item.fieldKey||'')}: `}${value || '—'}`
                   : `${iconPrefix}${value}`;
-                const tableAutoH = item.type==='table' ? Math.max(20, ((item.tableRows||[]).length) * (item.tableRowHeight||20)) : item.h;
+                const tableAutoH = item.type==='table' ? Math.max(20, ((item.tableRows||[]).map((_,i)=> (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 22)).reduce((a,b)=>a+b,0)) : item.h;
                 const commonStyle: any = { left:item.x, top:item.y, width:item.w, height: item.type==='table' ? tableAutoH : item.h, transform:`rotate(${item.rotation||0}deg)`, transformOrigin:'center center' };
                 const shapeStyle: any = { borderRadius: item.shape==='circle' ? '9999px' : `${item.radius ?? 0}px`, border: `${item.strokeWidth ?? 0}px solid ${item.strokeColor || '#d1d5db'}` };
                 const imgStyle: any = { transform: `translate(${item.imgOffsetX ?? 0}%, ${item.imgOffsetY ?? 0}%) scale(${item.imgScale ?? 1})`, transformOrigin:'center center' };
@@ -415,20 +427,32 @@ export function IdCardStudio() {
                     {item.type==='table' && (() => {
                       const rows = (item.tableRows||[]).map(k => fields.find(f=>f.key===k) || {key:k,label:prettyLabel(k)});
                       const cols = item.tableCols || 2;
-                      const rh = item.tableRowHeight || 20;
-                      const autoH = Math.max(20, rows.length * rh);
+                      const rowHs = rows.map((_,i)=> (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 22);
+                      const totalH = Math.max(20, rowHs.reduce((a,b)=>a+b,0));
+                      const defaultColW = cols===2 ? [Math.round(item.w*0.45), Math.round(item.w*0.55)] : [Math.round(item.w)];
+                      const colWs = (item.tableColWidths && item.tableColWidths.length===cols) ? item.tableColWidths : defaultColW;
+                      const pad = item.tablePadding ?? 4;
+                      const vAlignCss = (v?:string) => v==='top'?'flex-start':v==='bottom'?'flex-end':'center';
                       return (
-                        <div className="w-full overflow-hidden" style={{ height: autoH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color }}>
-                          <table className="w-full border-collapse" style={{ background: item.tableFill || '#fff' }}>
-                            <tbody>
-                              {rows.map((f,ri)=> (
-                                <tr key={f.key+ri} style={{ height: rh }}>
-                                  {(cols===2) && <td style={{ border:`${item.tableStrokeWidth||1}px solid ${item.tableStroke||'#999'}`, padding:item.tablePadding||4, fontWeight:700, width:'45%' }}>{f.label}</td>}
-                                  <td style={{ border:`${item.tableStrokeWidth||1}px solid ${item.tableStroke||'#999'}`, padding:item.tablePadding||4, textAlign:item.align }}>{(selected as any)?.[f.key] || '-'}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                        <div className="w-full overflow-hidden" style={{ height: totalH, fontFamily: item.fontFamily==='times'?'Times New Roman,serif':item.fontFamily==='courier'?'Courier New,monospace':'Helvetica,Arial,sans-serif', fontSize:item.fontSize, color:item.color, background:item.tableFill||'#fff' }}>
+                          {rows.map((f,ri)=> {
+                            const rh = rowHs[ri] || 22;
+                            const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
+                            return (
+                              <div key={f.key+ri} style={{ display:'flex', height: rh }}>
+                                {vals.map((val,ci)=>{
+                                  const align = (item.tableColAligns && item.tableColAligns[ci]) || item.align || 'left';
+                                  const vAlign = (item.tableColVAligns && item.tableColVAligns[ci]) || 'middle';
+                                  const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
+                                  return (
+                                    <div key={ci} style={{ width: colWs[ci] || 80, minWidth:20, border:`${item.tableStrokeWidth??1}px solid ${item.tableStroke||'#999'}`, padding:pad, display:'flex', alignItems:vAlignCss(vAlign), justifyContent: align==='center'?'center':align==='right'?'flex-end':'flex-start', overflow:'hidden', fontWeight: (cols===2 && ci===0) ? 700 : (item.fontWeight as any) }}>
+                                      <span style={{ display:'inline-block', transform: orient==='vertical' ? 'rotate(-90deg)' : 'none', transformOrigin:'center center', whiteSpace: orient==='vertical' ? 'nowrap' : 'normal', lineHeight:1.2, textAlign:align as any }}>{val}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })}
                         </div>
                       );
                     })()}
@@ -499,41 +523,68 @@ export function IdCardStudio() {
               {selectedItem.type==='image' && (
                 <button type="button" onClick={()=>{ setSelectedId(selectedItem.id); const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.onchange=async()=>{ const f=(inp.files||[])[0]; if(f){ const d=await readFileAsDataUrl(f); updateItem(selectedItem.id,{dataUrl:d}); } }; inp.click(); }} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50">Replace image</button>
               )}
-              {selectedItem.type==='table' && (
+              {selectedItem.type==='table' && (() => {
+                const cols = selectedItem.tableCols || 2;
+                const rows = selectedItem.tableRows || [];
+                const rowHs = rows.map((_,i)=> (selectedItem.tableRowHeights && selectedItem.tableRowHeights[i]) || selectedItem.tableRowHeight || 22);
+                const colWs = (selectedItem.tableColWidths && selectedItem.tableColWidths.length===cols) ? selectedItem.tableColWidths : (cols===2 ? [70,100] : [160]);
+                const colAligns = (selectedItem.tableColAligns && selectedItem.tableColAligns.length===cols) ? selectedItem.tableColAligns : Array(cols).fill(selectedItem.align||'left');
+                const colVAligns = (selectedItem.tableColVAligns && selectedItem.tableColVAligns.length===cols) ? selectedItem.tableColVAligns : Array(cols).fill('middle');
+                const colOrients = (selectedItem.tableColOrientations && selectedItem.tableColOrientations.length===cols) ? selectedItem.tableColOrientations : Array(cols).fill('horizontal');
+                const setCol = (i:number, patch:any) => {
+                  const widths=[...colWs]; const aligns=[...colAligns]; const vAligns=[...colVAligns]; const orients=[...colOrients];
+                  if(patch.w!==undefined) widths[i]=patch.w; if(patch.a!==undefined) aligns[i]=patch.a; if(patch.v!==undefined) vAligns[i]=patch.v; if(patch.o!==undefined) orients[i]=patch.o;
+                  updateItem(selectedItem.id,{tableColWidths:widths, tableColAligns:aligns as any, tableColVAligns:vAligns as any, tableColOrientations:orients as any});
+                };
+                return (
                 <div className="space-y-2 rounded-lg border border-gray-100 p-2">
                   <p className="text-xs font-semibold text-gray-700">Table (fields auto)</p>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block"><span className="mb-1 block text-gray-700">Columns</span>
-                      <select value={selectedItem.tableCols||2} onChange={(e)=>updateItem(selectedItem.id,{tableCols:Number(e.target.value) as any})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"><option value={2}>Label + Value</option><option value={1}>Value only</option></select>
+                      <select value={cols} onChange={(e)=>{ const n=Number(e.target.value) as 1|2; updateItem(selectedItem.id,{tableCols:n, tableColWidths: n===2?[70,100]:[160], tableColAligns: n===2?['left','left']:['left'], tableColVAligns:n===2?['middle','middle']:['middle'], tableColOrientations:n===2?['horizontal','horizontal']:['horizontal']}); }} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"><option value={2}>Label + Value</option><option value={1}>Value only</option></select>
                     </label>
-                    <label className="block"><span className="mb-1 block text-gray-700">Row height</span><input type="number" value={selectedItem.tableRowHeight||20} onChange={(e)=>updateItem(selectedItem.id,{tableRowHeight:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
                     <label className="block"><span className="mb-1 block text-gray-700">Padding</span><input type="number" value={selectedItem.tablePadding??4} onChange={(e)=>updateItem(selectedItem.id,{tablePadding:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
-                    <label className="block"><span className="mb-1 block text-gray-700">Text align</span>
-                      <select value={selectedItem.align} onChange={(e)=>updateItem(selectedItem.id,{align:e.target.value as any})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
-                    </label>
                     <label className="block"><span className="mb-1 block text-gray-700">Stroke</span><input type="color" value={selectedItem.tableStroke||'#9ca3af'} onChange={(e)=>updateItem(selectedItem.id,{tableStroke:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
                     <label className="block"><span className="mb-1 block text-gray-700">Stroke W</span><input type="number" min={0} value={selectedItem.tableStrokeWidth??1} onChange={(e)=>updateItem(selectedItem.id,{tableStrokeWidth:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
                     <label className="block col-span-2"><span className="mb-1 block text-gray-700">Fill</span><input type="color" value={selectedItem.tableFill||'#ffffff'} onChange={(e)=>updateItem(selectedItem.id,{tableFill:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
                   </div>
+
                   <div className="mt-2">
-                    <p className="mb-1 text-xs text-gray-600">Rows (from CSV fields)</p>
-                    <div className="max-h-40 overflow-auto space-y-1">
-                      {(selectedItem.tableRows||[]).map((k,ri)=>(
-                        <div key={k+ri} className="flex items-center gap-1">
-                          <select value={k} onChange={(e)=>{ const rows=[...(selectedItem.tableRows||[])]; rows[ri]=e.target.value; updateItem(selectedItem.id,{tableRows:rows}); }} className="min-w-0 flex-1 rounded border border-gray-200 px-1 py-1 text-xs">
+                    <p className="mb-1 text-xs font-semibold text-gray-600">Columns (width / align / vertical / orientation)</p>
+                    {Array.from({length:cols}).map((_,ci)=>(
+                      <div key={ci} className="mb-2 rounded border border-gray-100 p-1.5">
+                        <p className="text-[10px] text-gray-500 mb-1">{cols===2 ? (ci===0?'Label column':'Value column') : 'Value column'}</p>
+                        <div className="grid grid-cols-2 gap-1">
+                          <label className="text-[10px]">Width<input type="number" value={Math.round(colWs[ci]||80)} onChange={(e)=>setCol(ci,{w:Number(e.target.value)})} className="w-full rounded border border-gray-200 px-1 py-1"/></label>
+                          <label className="text-[10px]">Align<select value={colAligns[ci]||'left'} onChange={(e)=>setCol(ci,{a:e.target.value})} className="w-full rounded border border-gray-200 px-1 py-1"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+                          <label className="text-[10px]">Vertical<select value={colVAligns[ci]||'middle'} onChange={(e)=>setCol(ci,{v:e.target.value})} className="w-full rounded border border-gray-200 px-1 py-1"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>
+                          <label className="text-[10px]">Orientation<select value={colOrients[ci]||'horizontal'} onChange={(e)=>setCol(ci,{o:e.target.value})} className="w-full rounded border border-gray-200 px-1 py-1"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-2">
+                    <p className="mb-1 text-xs font-semibold text-gray-600">Rows (field + height)</p>
+                    <div className="max-h-44 overflow-auto space-y-1">
+                      {rows.map((k,ri)=>(
+                        <div key={k+ri} className="grid grid-cols-[1fr_56px_24px] items-center gap-1">
+                          <select value={k} onChange={(e)=>{ const nr=[...rows]; nr[ri]=e.target.value; updateItem(selectedItem.id,{tableRows:nr}); }} className="min-w-0 rounded border border-gray-200 px-1 py-1 text-xs">
                             {fields.map(f=><option key={f.key} value={f.key}>{f.label}</option>)}
                           </select>
-                          <button type="button" onClick={()=>{ const rows=[...(selectedItem.tableRows||[])]; rows.splice(ri,1); updateItem(selectedItem.id,{tableRows:rows}); }} className="text-red-500 text-xs px-1">✕</button>
+                          <input type="number" value={Math.round(rowHs[ri]||22)} onChange={(e)=>{ const rhs=[...rowHs]; rhs[ri]=Number(e.target.value)||22; updateItem(selectedItem.id,{tableRowHeights:rhs}); }} className="rounded border border-gray-200 px-1 py-1 text-xs" title="Row height" />
+                          <button type="button" onClick={()=>{ const nr=[...rows]; const rhs=[...rowHs]; nr.splice(ri,1); rhs.splice(ri,1); updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:rhs}); }} className="text-red-500 text-xs px-1">✕</button>
                         </div>
                       ))}
                     </div>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" onClick={()=>updateItem(selectedItem.id,{tableRows:[...(selectedItem.tableRows||[]), fields[0]?.key || 'name']})} className="rounded border border-gray-200 px-2 py-1 text-xs">+ Row</button>
-                      <button type="button" onClick={()=>updateItem(selectedItem.id,{tableRows:fields.map(f=>f.key)})} className="rounded border border-gray-200 px-2 py-1 text-xs">Use all CSV fields</button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" onClick={()=>{ const nr=[...rows, fields[0]?.key || 'name']; const rhs=[...rowHs, selectedItem.tableRowHeight||22]; updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:rhs}); }} className="rounded border border-gray-200 px-2 py-1 text-xs">+ Row</button>
+                      <button type="button" onClick={()=>{ const nr=fields.map(f=>f.key); updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:nr.map(()=>selectedItem.tableRowHeight||22)}); }} className="rounded border border-gray-200 px-2 py-1 text-xs">Use all CSV fields</button>
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })()}
               {(selectedItem.type==='photo' || selectedItem.type==='image') && (
                 <div className="space-y-2 rounded-lg border border-gray-100 p-2">
                   <p className="text-xs font-semibold text-gray-700">Shape & image fit</p>
