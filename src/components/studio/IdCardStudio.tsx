@@ -11,7 +11,20 @@ type Item = {
   text?: string; fieldKey?: string; label?: string;
   fontFamily: 'helvetica'|'times'|'courier'; fontSize: number; color: string; fontWeight: 'normal'|'bold'; align: 'left'|'center'|'right';
   dataUrl?: string;
+  shape?: 'rect'|'circle';
+  strokeColor?: string;
+  strokeWidth?: number;
+  radius?: number;
+  imgScale?: number;
+  imgOffsetX?: number;
+  imgOffsetY?: number;
 };
+
+type BgTemplate = { id: string; name: string; src?: string; note?: string };
+const BG_TEMPLATES: BgTemplate[] = [
+  { id: 'blank', name: 'Blank', note: 'Start from empty canvas' },
+  { id: 'template-1', name: 'Template 1', src: '/templates/template-1-bg.png', note: 'School ID background' },
+];
 
 const CARD_W = 300; // preview px
 const CARD_H = 460;
@@ -36,6 +49,8 @@ const readFileAsDataUrl = (file:File) => new Promise<string>((resolve,reject)=>{
 const hexToRgb = (hex:string) => { const m=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex||''); return m?{r:parseInt(m[1],16),g:parseInt(m[2],16),b:parseInt(m[3],16)}:{r:31,g:41,b:55}; };
 
 export function IdCardStudio() {
+  const [bgId, setBgId] = useState<string>('blank');
+  const bg = BG_TEMPLATES.find(b=>b.id===bgId) || BG_TEMPLATES[0];
   const [fields, setFields] = useState<FieldDef[]>(DEFAULT_FIELDS);
   const [students, setStudents] = useState<StudentRow[]>(DEFAULT_STUDENTS);
   const [selectedStudent, setSelectedStudent] = useState(0);
@@ -67,11 +82,11 @@ export function IdCardStudio() {
   const stats = useMemo(()=>{ const matched=students.filter(s=>!!s.photoDataUrl).length; return {total:students.length,matched,missing:students.length-matched}; },[students]);
 
   const addText = () => { const id=`t_${Date.now()}`; setItems(p=>[...p,{id,type:'text',x:30,y:30,w:180,h:24,text:'New text',fontFamily:'helvetica',fontSize:12,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
-  const addPhoto = () => { const id=`p_${Date.now()}`; setItems(p=>[...p,{id,type:'photo',x:20,y:80,w:90,h:110,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
+  const addPhoto = () => { const id=`p_${Date.now()}`; setItems(p=>[...p,{id,type:'photo',x:20,y:80,w:90,h:110,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:1,radius:6,imgScale:1,imgOffsetX:0,imgOffsetY:0}]); setSelectedId(id); };
   const addFieldItem = (field:FieldDef) => { const id=`f_${field.key}_${Date.now()}`; setItems(p=>[...p,{id,type:'field',x:130,y:120,w:150,h:20,fieldKey:field.key,label:field.label,fontFamily:'helvetica',fontSize:11,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
   const addImageItem = () => { setPendingImageItem(true); imageItemRef.current?.click(); };
 
-  const onImageItemFile = async (file?: File|null) => { if(!file) return; const dataUrl=await readFileAsDataUrl(file); const id=`img_${Date.now()}`; setItems(p=>[...p,{id,type:'image',x:10,y:10,w:60,h:30,dataUrl,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); setPendingImageItem(false); };
+  const onImageItemFile = async (file?: File|null) => { if(!file) return; const dataUrl=await readFileAsDataUrl(file); const id=`img_${Date.now()}`; setItems(p=>[...p,{id,type:'image',x:10,y:10,w:60,h:30,dataUrl,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:0,radius:4,imgScale:1,imgOffsetX:0,imgOffsetY:0}]); setSelectedId(id); setPendingImageItem(false); };
   const replaceSelectedImage = async (file?: File|null) => { if(!file || !selectedItem || selectedItem.type!=='image') return; const dataUrl=await readFileAsDataUrl(file); updateItem(selectedItem.id,{dataUrl}); };
 
   const updateItem = (id:string, patch:Partial<Item>) => setItems(prev=>prev.map(i=>i.id===id?{...i,...patch}:i));
@@ -175,14 +190,22 @@ export function IdCardStudio() {
       const { jsPDF } = await import('jspdf');
       const W=60,H=92; // mm
       const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:[W,H] });
+      let bgDataUrl: string | null = null;
+      if (bg.src) { try { const res = await fetch(bg.src); const blob = await res.blob(); bgDataUrl = await readFileAsDataUrl(new File([blob],'bg.png',{type:blob.type||'image/png'})); } catch {} }
       const draw = async (s:StudentRow, idx:number) => {
         if(idx>0) doc.addPage([W,H],'portrait');
         doc.setFillColor(255,255,255); doc.rect(0,0,W,H,'F');
+        if (bgDataUrl) { try { doc.addImage(bgDataUrl,'PNG',0,0,W,H,undefined,'FAST'); } catch {} }
         for(const item of items){
           const x = (item.x/CARD_W)*W; const y=(item.y/CARD_H)*H; const w=(item.w/CARD_W)*W; const h=(item.h/CARD_H)*H;
-          if(item.type==='image' && item.dataUrl){ try{ const fmt=item.dataUrl.includes('image/png')?'PNG':'JPEG'; doc.addImage(item.dataUrl,fmt,x,y,w,h,undefined,'FAST'); }catch{} }
+          if(item.type==='image'){
+            if(item.dataUrl){ try{ const fmt=item.dataUrl.includes('image/png')?'PNG':'JPEG'; doc.addImage(item.dataUrl,fmt,x,y,w,h,undefined,'FAST'); }catch{} }
+            if((item.strokeWidth||0) > 0){ const sc=hexToRgb(item.strokeColor||'#d1d5db'); doc.setDrawColor(sc.r,sc.g,sc.b); doc.setLineWidth(Math.max(0.1,(item.strokeWidth||0)*0.2)); if(item.shape==='circle'){ doc.circle(x+w/2,y+h/2,Math.min(w,h)/2,'S'); } else { doc.roundedRect(x,y,w,h,(item.radius||0)*0.2,(item.radius||0)*0.2,'S'); } }
+          }
           if(item.type==='photo'){
-            doc.setDrawColor(220); doc.setFillColor(245,245,245); doc.rect(x,y,w,h,'FD');
+            const sc=hexToRgb(item.strokeColor||'#d1d5db');
+            doc.setDrawColor(sc.r,sc.g,sc.b); doc.setLineWidth(Math.max(0.1,(item.strokeWidth||0)*0.2)); doc.setFillColor(245,245,245);
+            if(item.shape==='circle'){ doc.circle(x+w/2,y+h/2,Math.min(w,h)/2,'FD'); } else { doc.roundedRect(x,y,w,h,(item.radius||0)*0.2,(item.radius||0)*0.2,'FD'); }
             if(s.photoDataUrl){ try{ const fmt=s.photoDataUrl.includes('image/png')?'PNG':'JPEG'; doc.addImage(s.photoDataUrl,fmt,x,y,w,h,undefined,'FAST'); }catch{} }
             else { doc.setTextColor(160); doc.setFontSize(5); doc.text('PHOTO', x+w/2, y+h/2, {align:'center'}); }
           }
@@ -221,7 +244,20 @@ export function IdCardStudio() {
       <div className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)_320px]">
         {/* LEFT toolbox */}
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-bold text-brand-green">Toolbox</h2>
+          <h2 className="text-sm font-bold text-brand-green">Background / Template</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {BG_TEMPLATES.map(t => (
+              <button key={t.id} type="button" onClick={()=>setBgId(t.id)} className={`rounded-xl border p-2 text-left ${bgId===t.id?'border-primary-500 bg-primary-50':'border-gray-200 hover:border-gray-300'}`}>
+                <div className="aspect-[3/4] w-full overflow-hidden rounded-md bg-gray-100 border border-gray-100">
+                  {t.src ? <img src={t.src} alt={t.name} className="h-full w-full object-cover" /> : <div className="h-full w-full bg-white" />}
+                </div>
+                <p className="mt-2 text-xs font-semibold text-gray-800">{t.name}</p>
+              </button>
+            ))}
+          </div>
+          {bg.src && <p className="mt-2 text-[11px] text-gray-500">Selected background preview shown on canvas. You can place/adjust elements over it.</p>}
+
+          <h2 className="mt-5 text-sm font-bold text-brand-green">Toolbox</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={addText} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2"><Type className="h-4 w-4"/>Text</button>
             <button type="button" onClick={addPhoto} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2"><User className="h-4 w-4"/>Photo</button>
@@ -269,26 +305,28 @@ export function IdCardStudio() {
             </div>
           </div>
           <div className="mt-5 flex justify-center overflow-auto">
-            <div ref={canvasRef} className="relative bg-white shadow-xl border border-gray-300" style={{ width: CARD_W, height: CARD_H }}
+            <div ref={canvasRef} className="relative bg-white shadow-xl border border-gray-300 overflow-hidden" style={{ width: CARD_W, height: CARD_H }}
               onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onPointerDown={()=>setSelectedId(null)}>
-              {/* subtle grid */}
-              <div className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{backgroundImage:'linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg,#000 1px, transparent 1px)', backgroundSize:'20px 20px'}} />
+              {bg.src ? <img src={bg.src} alt="background" className="absolute inset-0 h-full w-full object-cover pointer-events-none select-none" /> : <div className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{backgroundImage:'linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg,#000 1px, transparent 1px)', backgroundSize:'20px 20px'}} />}
               {items.map(item => {
                 const isSel = item.id===selectedId;
                 const value = item.type==='field' ? (selected?.[item.fieldKey||''] || '') : (item.text||'');
                 const display = item.type==='field' ? `${item.label || prettyLabel(item.fieldKey||'')}: ${value || '—'}` : value;
+                const commonStyle: any = { left:item.x, top:item.y, width:item.w, height:item.h };
+                const shapeStyle: any = { borderRadius: item.shape==='circle' ? '9999px' : `${item.radius ?? 0}px`, border: `${item.strokeWidth ?? 0}px solid ${item.strokeColor || '#d1d5db'}` };
+                const imgStyle: any = { transform: `translate(${item.imgOffsetX ?? 0}%, ${item.imgOffsetY ?? 0}%) scale(${item.imgScale ?? 1})`, transformOrigin:'center center' };
                 return (
                   <div key={item.id} className={`absolute cursor-move select-none ${isSel ? 'ring-2 ring-primary-500' : 'hover:ring-1 hover:ring-primary-300'}`}
-                    style={{ left:item.x, top:item.y, width:item.w, height:item.h }}
+                    style={commonStyle}
                     onPointerDown={(e)=>onPointerDown(e,item.id,'move')}>
                     {item.type==='photo' && (
-                      <div className="h-full w-full border border-dashed border-gray-400 bg-gray-50 overflow-hidden flex items-center justify-center">
-                        {selected?.photoDataUrl ? <img src={selected.photoDataUrl} alt="student" className="h-full w-full object-cover" /> : <div className="text-[10px] text-gray-400 flex flex-col items-center"><User className="h-6 w-6"/>Photo</div>}
+                      <div className="h-full w-full bg-gray-50 overflow-hidden flex items-center justify-center" style={shapeStyle}>
+                        {selected?.photoDataUrl ? <img src={selected.photoDataUrl} alt="student" className="h-full w-full object-cover" style={imgStyle} /> : <div className="text-[10px] text-gray-400 flex flex-col items-center"><User className="h-6 w-6"/>Photo</div>}
                       </div>
                     )}
                     {item.type==='image' && (
-                      <div className="h-full w-full border border-dashed border-gray-300 bg-transparent overflow-hidden flex items-center justify-center">
-                        {item.dataUrl ? <img src={item.dataUrl} alt="img" className="h-full w-full object-contain" /> : <span className="text-[10px] text-gray-400">Image</span>}
+                      <div className="h-full w-full bg-transparent overflow-hidden flex items-center justify-center" style={shapeStyle}>
+                        {item.dataUrl ? <img src={item.dataUrl} alt="img" className="h-full w-full object-contain" style={imgStyle} /> : <span className="text-[10px] text-gray-400">Image</span>}
                       </div>
                     )}
                     {(item.type==='text' || item.type==='field') && (
@@ -334,6 +372,23 @@ export function IdCardStudio() {
               )}
               {selectedItem.type==='image' && (
                 <button type="button" onClick={()=>{ setSelectedId(selectedItem.id); const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.onchange=async()=>{ const f=(inp.files||[])[0]; if(f){ const d=await readFileAsDataUrl(f); updateItem(selectedItem.id,{dataUrl:d}); } }; inp.click(); }} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50">Replace image</button>
+              )}
+              {(selectedItem.type==='photo' || selectedItem.type==='image') && (
+                <div className="space-y-2 rounded-lg border border-gray-100 p-2">
+                  <p className="text-xs font-semibold text-gray-700">Shape & image fit</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block"><span className="mb-1 block text-gray-700">Shape</span>
+                      <select value={selectedItem.shape||'rect'} onChange={(e)=>updateItem(selectedItem.id,{shape:e.target.value as any})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"><option value="rect">Rectangle</option><option value="circle">Circle</option></select>
+                    </label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Radius</span><input type="number" value={selectedItem.radius ?? 0} onChange={(e)=>updateItem(selectedItem.id,{radius:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Stroke</span><input type="color" value={selectedItem.strokeColor||'#d1d5db'} onChange={(e)=>updateItem(selectedItem.id,{strokeColor:e.target.value})} className="h-10 w-full rounded border border-gray-200"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Stroke W</span><input type="number" min={0} max={10} value={selectedItem.strokeWidth ?? 1} onChange={(e)=>updateItem(selectedItem.id,{strokeWidth:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Image scale</span><input type="number" step="0.1" min={0.2} max={4} value={selectedItem.imgScale ?? 1} onChange={(e)=>updateItem(selectedItem.id,{imgScale:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Offset X%</span><input type="number" value={selectedItem.imgOffsetX ?? 0} onChange={(e)=>updateItem(selectedItem.id,{imgOffsetX:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                    <label className="block"><span className="mb-1 block text-gray-700">Offset Y%</span><input type="number" value={selectedItem.imgOffsetY ?? 0} onChange={(e)=>updateItem(selectedItem.id,{imgOffsetY:Number(e.target.value)})} className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm"/></label>
+                  </div>
+                  <p className="text-[10px] text-gray-400">Use scale/offset to crop-position photo (content-aware auto-placement can be Phase 2).</p>
+                </div>
               )}
               {(selectedItem.type==='text' || selectedItem.type==='field') && (
                 <>
