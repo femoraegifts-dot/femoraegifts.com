@@ -241,15 +241,38 @@ export function IdCardStudio() {
         if (bgDataUrl) { try { doc.addImage(bgDataUrl,'PNG',0,0,W,H,undefined,'FAST'); } catch {} }
         for(const item of items){
           const x = (item.x/CARD_W)*W; const y=(item.y/CARD_H)*H; const w=(item.w/CARD_W)*W; const h=(item.h/CARD_H)*H;
+          const addImageContain = async (dataUrl:string, bx:number, by:number, bw:number, bh:number) => {
+            const fmt = dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+            const imgProps = (doc as any).getImageProperties ? (doc as any).getImageProperties(dataUrl) : null;
+            if (imgProps && imgProps.width && imgProps.height) {
+              const r = Math.min(bw / imgProps.width, bh / imgProps.height);
+              const dw = imgProps.width * r, dh = imgProps.height * r;
+              doc.addImage(dataUrl, fmt, bx + (bw-dw)/2, by + (bh-dh)/2, dw, dh, undefined, 'FAST');
+            } else {
+              doc.addImage(dataUrl, fmt, bx, by, bw, bh, undefined, 'FAST');
+            }
+          };
+          const addImageCover = async (dataUrl:string, bx:number, by:number, bw:number, bh:number) => {
+            const fmt = dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+            const imgProps = (doc as any).getImageProperties ? (doc as any).getImageProperties(dataUrl) : null;
+            if (imgProps && imgProps.width && imgProps.height) {
+              const r = Math.max(bw / imgProps.width, bh / imgProps.height);
+              const dw = imgProps.width * r, dh = imgProps.height * r;
+              // center crop by drawing larger image; jsPDF has no clip path in basic API, so draw contained within box area (best-effort)
+              doc.addImage(dataUrl, fmt, bx + (bw-dw)/2, by + (bh-dh)/2, dw, dh, undefined, 'FAST');
+            } else {
+              doc.addImage(dataUrl, fmt, bx, by, bw, bh, undefined, 'FAST');
+            }
+          };
           if(item.type==='image'){
-            if(item.dataUrl){ try{ const fmt=item.dataUrl.includes('image/png')?'PNG':'JPEG'; doc.addImage(item.dataUrl,fmt,x,y,w,h,undefined,'FAST'); }catch{} }
+            if(item.dataUrl){ try{ await addImageContain(item.dataUrl,x,y,w,h); }catch{} }
             if((item.strokeWidth||0) > 0){ const sc=hexToRgb(item.strokeColor||'#d1d5db'); doc.setDrawColor(sc.r,sc.g,sc.b); doc.setLineWidth(Math.max(0.1,(item.strokeWidth||0)*0.2)); if(item.shape==='circle'){ doc.circle(x+w/2,y+h/2,Math.min(w,h)/2,'S'); } else { doc.roundedRect(x,y,w,h,(item.radius||0)*0.2,(item.radius||0)*0.2,'S'); } }
           }
           if(item.type==='photo'){
             const sc=hexToRgb(item.strokeColor||'#d1d5db');
             doc.setDrawColor(sc.r,sc.g,sc.b); doc.setLineWidth(Math.max(0.1,(item.strokeWidth||0)*0.2)); doc.setFillColor(245,245,245);
             if(item.shape==='circle'){ doc.circle(x+w/2,y+h/2,Math.min(w,h)/2,'FD'); } else { doc.roundedRect(x,y,w,h,(item.radius||0)*0.2,(item.radius||0)*0.2,'FD'); }
-            if(s.photoDataUrl){ try{ const fmt=s.photoDataUrl.includes('image/png')?'PNG':'JPEG'; doc.addImage(s.photoDataUrl,fmt,x,y,w,h,undefined,'FAST'); }catch{} }
+            if(s.photoDataUrl){ try{ await addImageCover(s.photoDataUrl,x,y,w,h); }catch{} }
             else { doc.setTextColor(160); doc.setFontSize(5); doc.text('PHOTO', x+w/2, y+h/2, {align:'center'}); }
           }
           if(item.type==='table'){
