@@ -311,19 +311,21 @@ export function IdCardStudio() {
             rows.forEach((f,ri)=>{
               const baseRh = ((item.tableRowHeights && item.tableRowHeights[ri]) || item.tableRowHeight || 0);
               const vals = cols===2 ? [f.label, String((s as any)[f.key] || '-')] : [String((s as any)[f.key] || '-')];
-              // estimate auto height
-              let neededPx = 20;
+              // estimate auto height using jsPDF wrapping
+              let neededMm = 6;
               vals.forEach((val,ci)=>{
                 const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
-                const cwPx = ((item.tableColWidths && item.tableColWidths[ci]) || (cols===2?(ci===0?item.w*0.45:item.w*0.55):item.w)) - (item.tablePadding??4)*2 - 4;
-                const charsPerLine = Math.max(3, Math.floor(cwPx / Math.max(6, item.fontSize * 0.62)));
-                const txt = String(val||'');
-                let lines = 1, lineLen = 0;
-                if (orient==='vertical') { lines = 1; }
-                else { for (const w of txt.split(/\s+/)) { const wl=w.length; if(lineLen===0){lineLen=wl;} else if(lineLen+1+wl<=charsPerLine){lineLen+=1+wl;} else {lines++; lineLen=wl;} } if(!txt.trim()) lines=1; }
-                neededPx = Math.max(neededPx, lines * (item.fontSize*1.45) + (item.tablePadding??4)*2 + 6);
+                const cwMm = ((item.tableColWidths && item.tableColWidths[ci]) || (cols===2?(ci===0?item.w*0.45:item.w*0.55):item.w)) / CARD_W * W;
+                const fontSizePt = Math.max(5, item.fontSize * 0.5);
+                doc.setFont(item.fontFamily, (cols===2 && ci===0) ? 'bold' : (item.fontWeight==='bold'?'bold':'normal'));
+                doc.setFontSize(fontSizePt);
+                const maxW = Math.max(4, cwMm - pad*2);
+                const lines = orient==='vertical' ? [String(val||'')] : (doc.splitTextToSize(String(val||''), maxW) as string[]);
+                const lineH = fontSizePt * 0.45;
+                neededMm = Math.max(neededMm, lines.length * lineH + pad*2 + 1.5);
               });
-              const rowH = (Math.max(baseRh || 0, Math.ceil(neededPx)) / CARD_H) * H;
+              const baseMm = (baseRh || 0) / CARD_H * H;
+              const rowH = Math.max(baseMm, neededMm);
               let cx = x;
               vals.forEach((val,ci)=>{
                 const cw = colWs[ci] || w/cols;
@@ -335,13 +337,21 @@ export function IdCardStudio() {
                 const rgb = hexToRgb(item.color);
                 doc.setTextColor(rgb.r,rgb.g,rgb.b);
                 doc.setFont(item.fontFamily, (cols===2 && ci===0) ? 'bold' : (item.fontWeight==='bold'?'bold':'normal'));
-                doc.setFontSize(Math.max(5,item.fontSize*0.5));
+                const fontSizePt = Math.max(5, item.fontSize * 0.5);
+                doc.setFontSize(fontSizePt);
                 const tx = align==='center' ? cx + cw/2 : align==='right' ? cx + cw - pad : cx + pad;
-                const ty = v==='top' ? ry + pad + 2.5 : v==='bottom' ? ry + rowH - pad : ry + rowH/2 + 1.5;
                 if (orient==='vertical') {
                   doc.text(String(val), cx + cw/2, ry + rowH/2, {align:'center', maxWidth: rowH-pad*2, angle:90});
                 } else {
-                  doc.text(String(val), tx, ty, {align, maxWidth: Math.max(4,cw-pad*2)});
+                  const maxW = Math.max(4, cw - pad*2);
+                  const lines = doc.splitTextToSize(String(val||''), maxW) as string[];
+                  const lineH = fontSizePt * 0.45; // mm approx
+                  const textH = Math.max(lineH, lines.length * lineH);
+                  let startY = v==='top' ? ry + pad + lineH : v==='bottom' ? ry + rowH - pad - textH + lineH : ry + (rowH - textH)/2 + lineH;
+                  for (const line of lines) {
+                    doc.text(String(line), tx, startY, {align, maxWidth: maxW});
+                    startY += lineH;
+                  }
                 }
                 cx += cw;
               });
