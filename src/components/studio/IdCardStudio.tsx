@@ -9,6 +9,8 @@ type ItemType = 'text' | 'field' | 'photo' | 'image';
 type Item = {
   id: string; type: ItemType; x: number; y: number; w: number; h: number;
   text?: string; fieldKey?: string; label?: string;
+  showLabel?: boolean;
+  icon?: 'none'|'phone'|'mail'|'location'|'user'|'id';
   fontFamily: 'helvetica'|'times'|'courier'; fontSize: number; color: string; fontWeight: 'normal'|'bold'; align: 'left'|'center'|'right';
   dataUrl?: string;
   shape?: 'rect'|'circle';
@@ -57,8 +59,8 @@ export function IdCardStudio() {
   const [items, setItems] = useState<Item[]>([
     { id:'t1', type:'text', x:20, y:6, w:260, h:28, text:'SCHOOL NAME', fontFamily:'helvetica', fontSize:20, color:'#1f2937', fontWeight:'bold', align:'center' },
     { id:'p1', type:'photo', x:20, y:80, w:90, h:110, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left' },
-    { id:'f_name', type:'field', x:130, y:85, w:150, h:24, fieldKey:'name', label:'Name', fontFamily:'helvetica', fontSize:16, color:'#1f2937', fontWeight:'bold', align:'left' },
-    { id:'f_class', type:'field', x:130, y:120, w:150, h:18, fieldKey:'class', label:'Class', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left' },
+    { id:'f_name', type:'field', x:130, y:85, w:150, h:24, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:16, color:'#1f2937', fontWeight:'bold', align:'left' },
+    { id:'f_class', type:'field', x:130, y:120, w:150, h:18, fieldKey:'class', label:'Class', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left' },
   ]);
   const [selectedId, setSelectedId] = useState<string | null>('t1');
   const [csvError, setCsvError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function IdCardStudio() {
 
   const addText = () => { const id=`t_${Date.now()}`; setItems(p=>[...p,{id,type:'text',x:30,y:30,w:180,h:24,text:'New text',fontFamily:'helvetica',fontSize:12,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
   const addPhoto = () => { const id=`p_${Date.now()}`; setItems(p=>[...p,{id,type:'photo',x:20,y:80,w:90,h:110,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:1,radius:6,imgScale:1,imgOffsetX:0,imgOffsetY:0}]); setSelectedId(id); };
-  const addFieldItem = (field:FieldDef) => { const id=`f_${field.key}_${Date.now()}`; setItems(p=>[...p,{id,type:'field',x:130,y:120,w:150,h:20,fieldKey:field.key,label:field.label,fontFamily:'helvetica',fontSize:11,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
+  const addFieldItem = (field:FieldDef) => { const id=`f_${field.key}_${Date.now()}`; setItems(p=>[...p,{id,type:'field',x:130,y:120,w:150,h:20,fieldKey:field.key,label:field.label,showLabel:true,icon:'none',fontFamily:'helvetica',fontSize:11,color:'#1f2937',fontWeight:'normal',align:'left'}]); setSelectedId(id); };
   const addImageItem = () => { setPendingImageItem(true); imageItemRef.current?.click(); };
 
   const onImageItemFile = async (file?: File|null) => { if(!file) return; const dataUrl=await readFileAsDataUrl(file); const id=`img_${Date.now()}`; setItems(p=>[...p,{id,type:'image',x:10,y:10,w:60,h:30,dataUrl,fontFamily:'helvetica',fontSize:10,color:'#1f2937',fontWeight:'normal',align:'left',shape:'rect',strokeColor:'#d1d5db',strokeWidth:0,radius:4,imgScale:1,imgOffsetX:0,imgOffsetY:0}]); setSelectedId(id); setPendingImageItem(false); };
@@ -211,7 +213,11 @@ export function IdCardStudio() {
           }
           if(item.type==='text' || item.type==='field'){
             const value = item.type==='field' ? (s[item.fieldKey||''] || '') : (item.text||'');
-            const txt = item.type==='field' ? `${item.label || prettyLabel(item.fieldKey||'')}: ${value || '-'}` : value;
+            const iconMap: any = { phone:'Tel ', mail:'@ ', location:'Loc ', user:'', id:'# ', none:'' };
+            const iconPrefix = iconMap[item.icon || 'none'] || '';
+            const txt = item.type==='field'
+              ? `${iconPrefix}${item.showLabel === false ? '' : `${item.label || prettyLabel(item.fieldKey||'')}: `}${value || '-'}`
+              : `${iconPrefix}${value || ''}`;
             const rgb = hexToRgb(item.color);
             doc.setTextColor(rgb.r,rgb.g,rgb.b);
             doc.setFont(item.fontFamily, item.fontWeight==='bold'?'bold':'normal');
@@ -311,7 +317,11 @@ export function IdCardStudio() {
               {items.map(item => {
                 const isSel = item.id===selectedId;
                 const value = item.type==='field' ? (selected?.[item.fieldKey||''] || '') : (item.text||'');
-                const display = item.type==='field' ? `${item.label || prettyLabel(item.fieldKey||'')}: ${value || '—'}` : value;
+                const iconMap: any = { phone:'☎ ', mail:'✉ ', location:'📍 ', user:'👤 ', id:'# ' , none:'' };
+                const iconPrefix = iconMap[item.icon || 'none'] || '';
+                const display = item.type==='field'
+                  ? `${iconPrefix}${item.showLabel === false ? '' : `${item.label || prettyLabel(item.fieldKey||'')}: `}${value || '—'}`
+                  : `${iconPrefix}${value}`;
                 const commonStyle: any = { left:item.x, top:item.y, width:item.w, height:item.h };
                 const shapeStyle: any = { borderRadius: item.shape==='circle' ? '9999px' : `${item.radius ?? 0}px`, border: `${item.strokeWidth ?? 0}px solid ${item.strokeColor || '#d1d5db'}` };
                 const imgStyle: any = { transform: `translate(${item.imgOffsetX ?? 0}%, ${item.imgOffsetY ?? 0}%) scale(${item.imgScale ?? 1})`, transformOrigin:'center center' };
@@ -358,7 +368,19 @@ export function IdCardStudio() {
             <div className="mt-3 space-y-3 text-sm">
               <p className="text-xs uppercase tracking-wide text-gray-400">{selectedItem.type}</p>
               {selectedItem.type==='text' && (
-                <label className="block"><span className="mb-1 block text-gray-700">Text</span><textarea value={selectedItem.text||''} onChange={(e)=>updateItem(selectedItem.id,{text:e.target.value})} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" rows={3}/></label>
+                <>
+                  <label className="block"><span className="mb-1 block text-gray-700">Text</span><textarea value={selectedItem.text||''} onChange={(e)=>updateItem(selectedItem.id,{text:e.target.value})} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" rows={3}/></label>
+                  <label className="block"><span className="mb-1 block text-gray-700">Icon</span>
+                    <select value={selectedItem.icon||'none'} onChange={(e)=>updateItem(selectedItem.id,{icon:e.target.value as any})} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">
+                      <option value="none">None</option>
+                      <option value="phone">Phone</option>
+                      <option value="mail">Mail</option>
+                      <option value="location">Location</option>
+                      <option value="user">User</option>
+                      <option value="id">ID</option>
+                    </select>
+                  </label>
+                </>
               )}
               {selectedItem.type==='field' && (
                 <>
@@ -368,6 +390,17 @@ export function IdCardStudio() {
                     </select>
                   </label>
                   <label className="block"><span className="mb-1 block text-gray-700">Label</span><input value={selectedItem.label||''} onChange={(e)=>updateItem(selectedItem.id,{label:e.target.value})} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"/></label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedItem.showLabel !== false} onChange={(e)=>updateItem(selectedItem.id,{showLabel:e.target.checked})} /> Show label (e.g. Name:)</label>
+                  <label className="block"><span className="mb-1 block text-gray-700">Icon</span>
+                    <select value={selectedItem.icon||'none'} onChange={(e)=>updateItem(selectedItem.id,{icon:e.target.value as any})} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">
+                      <option value="none">None</option>
+                      <option value="phone">Phone</option>
+                      <option value="mail">Mail</option>
+                      <option value="location">Location</option>
+                      <option value="user">User</option>
+                      <option value="id">ID</option>
+                    </select>
+                  </label>
                 </>
               )}
               {selectedItem.type==='image' && (
