@@ -312,13 +312,16 @@ export function IdCardStudio() {
               const baseRh = ((item.tableRowHeights && item.tableRowHeights[ri]) || item.tableRowHeight || 0);
               const vals = cols===2 ? [f.label, String((s as any)[f.key] || '-')] : [String((s as any)[f.key] || '-')];
               // estimate auto height
-              let neededPx = 18;
+              let neededPx = 20;
               vals.forEach((val,ci)=>{
                 const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
-                const cwPx = ((item.tableColWidths && item.tableColWidths[ci]) || (cols===2?(ci===0?item.w*0.45:item.w*0.55):item.w)) - (item.tablePadding??4)*2 - 2;
-                const charsPerLine = Math.max(3, Math.floor(cwPx / Math.max(6, item.fontSize * 0.55)));
-                const lines = orient==='vertical' ? 1 : Math.max(1, Math.ceil(String(val||'').length / charsPerLine));
-                neededPx = Math.max(neededPx, lines * (item.fontSize*1.3) + (item.tablePadding??4)*2 + 4);
+                const cwPx = ((item.tableColWidths && item.tableColWidths[ci]) || (cols===2?(ci===0?item.w*0.45:item.w*0.55):item.w)) - (item.tablePadding??4)*2 - 4;
+                const charsPerLine = Math.max(3, Math.floor(cwPx / Math.max(6, item.fontSize * 0.62)));
+                const txt = String(val||'');
+                let lines = 1, lineLen = 0;
+                if (orient==='vertical') { lines = 1; }
+                else { for (const w of txt.split(/\s+/)) { const wl=w.length; if(lineLen===0){lineLen=wl;} else if(lineLen+1+wl<=charsPerLine){lineLen+=1+wl;} else {lines++; lineLen=wl;} } if(!txt.trim()) lines=1; }
+                neededPx = Math.max(neededPx, lines * (item.fontSize*1.45) + (item.tablePadding??4)*2 + 6);
               });
               const rowH = (Math.max(baseRh || 0, Math.ceil(neededPx)) / CARD_H) * H;
               let cx = x;
@@ -472,14 +475,24 @@ export function IdCardStudio() {
                   const rhs = rows.map((f,i)=>{
                     const base = (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 0;
                     const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
-                    let needed = 18;
+                    let needed = 20;
                     vals.forEach((val, ci) => {
                       const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
-                      const cw = (colWs[ci] || 80) - pad*2 - 2;
-                      const charsPerLine = Math.max(3, Math.floor(cw / Math.max(6, item.fontSize * 0.55)));
+                      const cw = (colWs[ci] || 80) - pad*2 - 4;
+                      const charsPerLine = Math.max(3, Math.floor(cw / Math.max(6, item.fontSize * 0.62)));
                       const txt = String(val || '');
-                      const lines = orient==='vertical' ? 1 : Math.max(1, Math.ceil(txt.length / charsPerLine));
-                      const h = lines * (item.fontSize * 1.3) + pad*2 + 4;
+                      let lines = 1, lineLen = 0;
+                      if (orient==='vertical') { lines = 1; }
+                      else {
+                        for (const w of txt.split(/\s+/)) {
+                          const wl = w.length;
+                          if (lineLen === 0) { lineLen = wl; }
+                          else if (lineLen + 1 + wl <= charsPerLine) { lineLen += 1 + wl; }
+                          else { lines++; lineLen = wl; }
+                        }
+                        if (!txt.trim()) lines = 1;
+                      }
+                      const h = lines * (item.fontSize * 1.45) + pad*2 + 6;
                       needed = Math.max(needed, h);
                     });
                     return Math.max(base || 0, Math.ceil(needed));
@@ -513,14 +526,24 @@ export function IdCardStudio() {
                       const rowHs = rows.map((f, i) => {
                         const base = (item.tableRowHeights && item.tableRowHeights[i]) || item.tableRowHeight || 0;
                         const vals = cols===2 ? [f.label, (selected as any)?.[f.key] || '-'] : [(selected as any)?.[f.key] || '-'];
-                        let needed = 18;
+                        let needed = 20;
                         vals.forEach((val, ci) => {
                           const orient = (item.tableColOrientations && item.tableColOrientations[ci]) || 'horizontal';
-                          const cw = (colWs[ci] || 80) - pad*2 - 2;
-                          const charsPerLine = Math.max(3, Math.floor(cw / Math.max(6, item.fontSize * 0.55)));
+                          const cw = (colWs[ci] || 80) - pad*2 - 4;
+                          const charsPerLine = Math.max(3, Math.floor(cw / Math.max(6, item.fontSize * 0.62)));
                           const txt = String(val || '');
-                          const lines = orient==='vertical' ? 1 : Math.max(1, Math.ceil(txt.length / charsPerLine));
-                          const h = lines * (item.fontSize * 1.3) + pad*2 + 4;
+                          let lines = 1, lineLen = 0;
+                          if (orient==='vertical') { lines = 1; }
+                          else {
+                            for (const w of txt.split(/\s+/)) {
+                              const wl = w.length;
+                              if (lineLen === 0) { lineLen = wl; }
+                              else if (lineLen + 1 + wl <= charsPerLine) { lineLen += 1 + wl; }
+                              else { lines++; lineLen = wl; }
+                            }
+                            if (!txt.trim()) lines = 1;
+                          }
+                          const h = lines * (item.fontSize * 1.45) + pad*2 + 6;
                           needed = Math.max(needed, h);
                         });
                         return Math.max(base || 0, Math.ceil(needed));
@@ -670,13 +693,13 @@ export function IdCardStudio() {
                           <select value={k} onChange={(e)=>{ const nr=[...rows]; nr[ri]=e.target.value; updateItem(selectedItem.id,{tableRows:nr}); }} className="min-w-0 rounded border border-gray-200 px-1 py-1 text-xs">
                             {fields.map(f=><option key={f.key} value={f.key}>{f.label}</option>)}
                           </select>
-                          <input type="number" value={Math.round(rowHs[ri]||22)} onChange={(e)=>{ const rhs=[...rowHs]; rhs[ri]=Number(e.target.value)||22; updateItem(selectedItem.id,{tableRowHeights:rhs}); }} className="rounded border border-gray-200 px-1 py-1 text-xs" title="Row height" />
+                          <input type="number" min={0} value={Math.round(rowHs[ri]||0)} onChange={(e)=>{ const rhs=[...rowHs]; rhs[ri]=Math.max(0, Number(e.target.value)||0); updateItem(selectedItem.id,{tableRowHeights:rhs}); }} className="rounded border border-gray-200 px-1 py-1 text-xs" title="Row height (0=auto)" placeholder="auto" />
                           <button type="button" onClick={()=>{ const nr=[...rows]; const rhs=[...rowHs]; nr.splice(ri,1); rhs.splice(ri,1); updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:rhs}); }} className="text-red-500 text-xs px-1">✕</button>
                         </div>
                       ))}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <button type="button" onClick={()=>{ const nr=[...rows, fields[0]?.key || 'name']; const rhs=[...rowHs, selectedItem.tableRowHeight||22]; updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:rhs}); }} className="rounded border border-gray-200 px-2 py-1 text-xs">+ Row</button>
+                      <button type="button" onClick={()=>{ const nr=[...rows, fields[0]?.key || 'name']; const rhs=[...rowHs, 0]; updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:rhs}); }} className="rounded border border-gray-200 px-2 py-1 text-xs">+ Row</button>
                       <button type="button" onClick={()=>{ const nr=fields.map(f=>f.key); updateItem(selectedItem.id,{tableRows:nr, tableRowHeights:nr.map(()=>selectedItem.tableRowHeight||22)}); }} className="rounded border border-gray-200 px-2 py-1 text-xs">Use all CSV fields</button>
                     </div>
                   </div>
