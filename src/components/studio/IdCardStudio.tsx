@@ -37,10 +37,28 @@ type Item = {
   tableColOrientations?: ('horizontal'|'vertical')[];
 };
 
-type BgTemplate = { id: string; name: string; src?: string; note?: string };
+type BgTemplate = { id: string; name: string; src?: string; note?: string; group?: string };
 const BG_TEMPLATES: BgTemplate[] = [
-  { id: 'blank', name: 'Blank', note: 'Start from empty canvas' },
-  { id: 'template-1', name: 'Template 1', src: '/templates/template-1-bg.png', note: 'School ID background' },
+  { id: 'blank', name: 'Blank', note: 'Start from empty canvas', group: 'Basic' },
+  { id: 'school-bg-1', name: 'School BG 1', src: '/templates/school-school-1-school-1-background-01.png', note: 'Editable background', group: 'School' },
+  { id: 'school-bg-2', name: 'School BG 2', src: '/templates/school-school-1-school-1-background-02.png', note: 'Editable background', group: 'School' },
+  { id: 'school-bg-3', name: 'School BG 3', src: '/templates/school-school-1-school-1-background-03.png', note: 'Editable background', group: 'School' },
+  { id: 'school-bg-4', name: 'School BG 4', src: '/templates/school-school-1-school-1-background-04.png', note: 'Editable background', group: 'School' },
+  { id: 'school-1', name: 'School Design 1', src: '/templates/school-school-1-schoola-1.png', note: 'Use as background / overlay fields', group: 'School' },
+  { id: 'school-2', name: 'School Design 2', src: '/templates/school-school-1-schoola-12.png', note: 'Use as background / overlay fields', group: 'School' },
+  { id: 'school-3', name: 'School Design 3', src: '/templates/school-school-1-schoola-13.png', note: 'Use as background / overlay fields', group: 'School' },
+  { id: 'school-4', name: 'School Design 4', src: '/templates/school-school-1-schoola-14.png', note: 'Use as background / overlay fields', group: 'School' },
+  { id: 'corporate-bg', name: 'Corporate BG', src: '/templates/corporate-corporate-1-corporate-background.png', note: 'Editable background', group: 'Corporate' },
+  { id: 'corporate', name: 'Corporate Design', src: '/templates/corporate-corporate-1-corporate.png', note: 'Use as background / overlay fields', group: 'Corporate' },
+  { id: 'event-guest-bg', name: 'Guest BG', src: '/templates/event-event-1-guest-background.png', note: 'Editable background', group: 'Event' },
+  { id: 'event-guest', name: 'Guest Design', src: '/templates/event-event-1-guest.png', note: 'Use as background / overlay fields', group: 'Event' },
+  { id: 'event-judge-bg', name: 'Judge BG', src: '/templates/event-event-1-judge-background.png', note: 'Editable background', group: 'Event' },
+  { id: 'event-judge', name: 'Judge Design', src: '/templates/event-event-1-judge.png', note: 'Use as background / overlay fields', group: 'Event' },
+  { id: 'event-media-bg', name: 'Media BG', src: '/templates/event-event-1-media-background.png', note: 'Editable background', group: 'Event' },
+  { id: 'event-media', name: 'Media Design', src: '/templates/event-event-1-media.png', note: 'Use as background / overlay fields', group: 'Event' },
+  { id: 'event-mashap-bg', name: 'Mashap BG', src: '/templates/event-event-1-mashap-background.png', note: 'Editable background', group: 'Event' },
+  { id: 'event-mashap', name: 'Mashap Design', src: '/templates/event-event-1-mashap.png', note: 'Use as background / overlay fields', group: 'Event' },
+  { id: 'template-1', name: 'Template 1', src: '/templates/template-1.png', note: 'Original template', group: 'Other' },
 ];
 
 const CARD_W = 300; // preview px
@@ -400,17 +418,29 @@ export function IdCardStudio() {
         {/* LEFT toolbox */}
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <h2 className="text-sm font-bold text-brand-green">Background / Template</h2>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {BG_TEMPLATES.map(t => (
-              <button key={t.id} type="button" onClick={()=>setBgId(t.id)} className={`rounded-xl border p-2 text-left ${bgId===t.id?'border-primary-500 bg-primary-50':'border-gray-200 hover:border-gray-300'}`}>
-                <div className="aspect-[3/4] w-full overflow-hidden rounded-md bg-gray-100 border border-gray-100">
-                  {t.src ? <img src={t.src} alt={t.name} className="h-full w-full object-cover" /> : <div className="h-full w-full bg-white" />}
+          <p className="mt-1 text-[11px] text-gray-500">Pick a template background, then drag fields/logo/photo on top to make it editable.</p>
+          <div className="mt-3 max-h-[360px] overflow-auto pr-1">
+            {(['Basic','School','Corporate','Event','Other'] as const).map(group => {
+              const items = BG_TEMPLATES.filter(t => t.group === group);
+              if (!items.length) return null;
+              return (
+                <div key={group} className="mb-3">
+                  <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">{group}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {items.map(t => (
+                      <button key={t.id} type="button" onClick={()=>setBgId(t.id)} className={`rounded-xl border p-2 text-left ${bgId===t.id?'border-primary-500 bg-primary-50':'border-gray-200 hover:border-gray-300'}`}>
+                        <div className="aspect-[3/4] w-full overflow-hidden rounded-md bg-gray-100 border border-gray-100">
+                          {t.src ? <img src={t.src} alt={t.name} className="h-full w-full object-cover" /> : <div className="h-full w-full bg-white" />}
+                        </div>
+                        <p className="mt-1 text-[10px] font-semibold text-gray-800 leading-tight">{t.name}</p>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <p className="mt-2 text-xs font-semibold text-gray-800">{t.name}</p>
-              </button>
-            ))}
+              );
+            })}
           </div>
-          {bg.src && <p className="mt-2 text-[11px] text-gray-500">Selected background preview shown on canvas. You can place/adjust elements over it.</p>}
+          {bg.src && <p className="mt-2 text-[11px] text-gray-500">Selected: {bg.name}. Drag/edit elements over it.</p>}
 
           <h2 className="mt-5 text-sm font-bold text-brand-green">Toolbox</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
