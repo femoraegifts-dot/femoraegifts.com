@@ -38,6 +38,54 @@ type Item = {
 };
 
 type BgTemplate = { id: string; name: string; src?: string; note?: string; group?: string };
+const TEMPLATE_PRESETS: Record<string, Item[]> = {
+  'template-1': [
+    { id:'sch_name', type:'text', x:80, y:18, w:200, h:28, text:'FEMORAE ENGLISH MEDIUM SCHOOL', fontFamily:'helvetica', fontSize:14, color:'#ffffff', fontWeight:'bold', align:'left', rotation:0 },
+    { id:'photo1', type:'photo', x:18, y:140, w:90, h:115, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', shape:'rect', strokeColor:'#d1d5db', strokeWidth:1, radius:4, imgScale:1, imgOffsetX:0, imgOffsetY:0, rotation:0 },
+    { id:'f_name', type:'field', x:125, y:140, w:160, h:26, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:18, color:'#1f2937', fontWeight:'bold', align:'left', rotation:0 },
+    { id:'f_class', type:'field', x:125, y:175, w:160, h:18, fieldKey:'class', label:'Class', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_house', type:'field', x:125, y:195, w:160, h:18, fieldKey:'house', label:'House', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_father', type:'field', x:125, y:215, w:160, h:18, fieldKey:'father_name', label:'Father', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_mother', type:'field', x:125, y:235, w:160, h:18, fieldKey:'mother_name', label:'Mother', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_place', type:'field', x:125, y:255, w:160, h:18, fieldKey:'place', label:'Place', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_mobile', type:'field', x:125, y:275, w:160, h:18, fieldKey:'mobile', label:'Mobile', showLabel:true, icon:'phone', fontFamily:'helvetica', fontSize:11, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'sign', type:'text', x:185, y:360, w:100, h:18, text:'Issuing Authority', fontFamily:'helvetica', fontSize:9, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+    { id:'addr', type:'text', x:20, y:415, w:260, h:16, text:'Vengara, Malappuram district, Kerala State', fontFamily:'helvetica', fontSize:8, color:'#ffffff', fontWeight:'normal', align:'center', rotation:0 },
+    { id:'phone', type:'text', x:20, y:432, w:260, h:14, text:'7994527200', fontFamily:'helvetica', fontSize:8, color:'#ffffff', fontWeight:'normal', align:'center', rotation:0 },
+  ],
+  'school-bg-1': [
+    { id:'sch_name', type:'text', x:20, y:18, w:260, h:28, text:'SCHOOL NAME', fontFamily:'helvetica', fontSize:18, color:'#1f2937', fontWeight:'bold', align:'center', rotation:0 },
+    { id:'photo1', type:'photo', x:20, y:90, w:90, h:110, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', shape:'rect', strokeColor:'#d1d5db', strokeWidth:1, radius:4, imgScale:1, imgOffsetX:0, imgOffsetY:0, rotation:0 },
+    { id:'f_name', type:'field', x:125, y:95, w:160, h:24, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:16, color:'#1f2937', fontWeight:'bold', align:'left', rotation:0 },
+    { id:'f_adm', type:'field', x:125, y:125, w:160, h:18, fieldKey:'admission_no', label:'Admission No', showLabel:true, icon:'id', fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_class', type:'field', x:125, y:145, w:160, h:18, fieldKey:'class', label:'Class', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_parent', type:'field', x:125, y:165, w:160, h:18, fieldKey:'parent_name', label:'Parent', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'f_mobile', type:'field', x:125, y:185, w:160, h:18, fieldKey:'mobile', label:'Mobile', showLabel:true, icon:'phone', fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', rotation:0 },
+    { id:'addr', type:'text', x:20, y:420, w:260, h:16, text:'School Address', fontFamily:'helvetica', fontSize:9, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+  ],
+};
+TEMPLATE_PRESETS['school-bg-2'] = TEMPLATE_PRESETS['school-bg-1'];
+TEMPLATE_PRESETS['school-bg-3'] = TEMPLATE_PRESETS['school-bg-1'];
+TEMPLATE_PRESETS['school-bg-4'] = TEMPLATE_PRESETS['school-bg-1'];
+TEMPLATE_PRESETS['corporate-bg'] = [
+  { id:'org', type:'text', x:20, y:20, w:260, h:28, text:'COMPANY NAME', fontFamily:'helvetica', fontSize:18, color:'#1f2937', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'photo1', type:'photo', x:100, y:70, w:100, h:110, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', shape:'rect', strokeColor:'#d1d5db', strokeWidth:1, radius:4, imgScale:1, imgOffsetX:0, imgOffsetY:0, rotation:0 },
+  { id:'f_name', type:'field', x:20, y:200, w:260, h:24, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:18, color:'#1f2937', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'f_role', type:'field', x:20, y:230, w:260, h:18, fieldKey:'designation', label:'Designation', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+  { id:'f_id', type:'field', x:20, y:255, w:260, h:18, fieldKey:'employee_id', label:'Employee ID', showLabel:true, icon:'id', fontFamily:'helvetica', fontSize:10, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+  { id:'f_phone', type:'field', x:20, y:275, w:260, h:18, fieldKey:'mobile', label:'Mobile', showLabel:true, icon:'phone', fontFamily:'helvetica', fontSize:10, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+];
+TEMPLATE_PRESETS['event-guest-bg'] = [
+  { id:'ev', type:'text', x:20, y:20, w:260, h:28, text:'EVENT NAME', fontFamily:'helvetica', fontSize:20, color:'#1f2937', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'role', type:'text', x:20, y:55, w:260, h:20, text:'GUEST', fontFamily:'helvetica', fontSize:14, color:'#374151', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'photo1', type:'photo', x:95, y:100, w:110, h:120, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', shape:'rect', strokeColor:'#d1d5db', strokeWidth:1, radius:6, imgScale:1, imgOffsetX:0, imgOffsetY:0, rotation:0 },
+  { id:'f_name', type:'field', x:20, y:245, w:260, h:26, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:20, color:'#1f2937', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'f_org', type:'field', x:20, y:275, w:260, h:18, fieldKey:'organization', label:'Organization', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:11, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+];
+TEMPLATE_PRESETS['event-judge-bg'] = JSON.parse(JSON.stringify(TEMPLATE_PRESETS['event-guest-bg'])).map((i:any)=> i.id==='role'?{...i,text:'JUDGE'}:i);
+TEMPLATE_PRESETS['event-media-bg'] = JSON.parse(JSON.stringify(TEMPLATE_PRESETS['event-guest-bg'])).map((i:any)=> i.id==='role'?{...i,text:'MEDIA'}:i);
+TEMPLATE_PRESETS['event-mashap-bg'] = JSON.parse(JSON.stringify(TEMPLATE_PRESETS['event-guest-bg'])).map((i:any)=> i.id==='role'?{...i,text:'MASHAP'}:i);
+
 const BG_TEMPLATES: BgTemplate[] = [
   { id: 'blank', name: 'Blank', note: 'Start from empty canvas', group: 'Basic' },
   { id: 'school-bg-1', name: 'School BG 1', src: '/templates/school-school-1-school-1-background-01.png', note: 'Editable background', group: 'School' },
@@ -441,6 +489,11 @@ export function IdCardStudio() {
             })}
           </div>
           {bg.src && <p className="mt-2 text-[11px] text-gray-500">Selected: {bg.name}. Drag/edit elements over it.</p>}
+          {TEMPLATE_PRESETS[bgId] && (
+            <button type="button" onClick={()=>{ pushHistory(); setItems(JSON.parse(JSON.stringify(TEMPLATE_PRESETS[bgId]))); setSelectedId(null); }} className="mt-2 w-full rounded-lg bg-primary-50 border border-primary-200 px-3 py-2 text-xs font-semibold text-primary-800 hover:bg-primary-100">
+              Apply editable layout (pre-placed fields)
+            </button>
+          )}
 
           <h2 className="mt-5 text-sm font-bold text-brand-green">Toolbox</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
