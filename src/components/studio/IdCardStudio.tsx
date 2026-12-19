@@ -86,6 +86,23 @@ TEMPLATE_PRESETS['event-judge-bg'] = JSON.parse(JSON.stringify(TEMPLATE_PRESETS[
 TEMPLATE_PRESETS['event-media-bg'] = JSON.parse(JSON.stringify(TEMPLATE_PRESETS['event-guest-bg'])).map((i:any)=> i.id==='role'?{...i,text:'MEDIA'}:i);
 TEMPLATE_PRESETS['event-mashap-bg'] = JSON.parse(JSON.stringify(TEMPLATE_PRESETS['event-guest-bg'])).map((i:any)=> i.id==='role'?{...i,text:'MASHAP'}:i);
 
+TEMPLATE_PRESETS['darussalam'] = [
+  { id:'d_school', type:'text', x:20, y:14, w:260, h:30, text:'DARUSSALAM', fontFamily:'times', fontSize:24, color:'#680D39', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'d_sub', type:'text', x:20, y:44, w:260, h:16, text:'ENGLISH MEDIUM SCHOOL', fontFamily:'helvetica', fontSize:9, color:'#E75B9E', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'d_phones', type:'text', x:20, y:62, w:260, h:14, text:'8138981994  |  9645569493  |  8891334151', fontFamily:'helvetica', fontSize:7, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+  { id:'d_photo', type:'photo', x:95, y:88, w:110, h:130, fontFamily:'helvetica', fontSize:10, color:'#1f2937', fontWeight:'normal', align:'left', shape:'rect', strokeColor:'#E75B9E', strokeWidth:2, radius:4, imgScale:1, imgOffsetX:0, imgOffsetY:0, rotation:0 },
+  { id:'d_name', type:'field', x:20, y:228, w:260, h:24, fieldKey:'name', label:'Name', showLabel:false, icon:'none', fontFamily:'helvetica', fontSize:18, color:'#111111', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'d_adm', type:'field', x:90, y:252, w:120, h:18, fieldKey:'admission_no', label:'Ad.No', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#ffffff', fontWeight:'bold', align:'center', rotation:0 },
+  { id:'d_batch', type:'field', x:20, y:282, w:260, h:16, fieldKey:'batch', label:'Batch', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#111111', fontWeight:'normal', align:'left', rotation:0 },
+  { id:'d_parent', type:'field', x:20, y:300, w:260, h:16, fieldKey:'parent_name', label:'Parent', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#111111', fontWeight:'normal', align:'left', rotation:0 },
+  { id:'d_addr', type:'field', x:20, y:318, w:260, h:16, fieldKey:'address', label:'Address', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#111111', fontWeight:'normal', align:'left', rotation:0 },
+  { id:'d_bus', type:'field', x:20, y:336, w:260, h:16, fieldKey:'bus_point', label:'Bus Point', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#111111', fontWeight:'normal', align:'left', rotation:0 },
+  { id:'d_dob', type:'field', x:20, y:354, w:260, h:16, fieldKey:'dob', label:'DoB', showLabel:true, icon:'none', fontFamily:'helvetica', fontSize:10, color:'#111111', fontWeight:'normal', align:'left', rotation:0 },
+  { id:'d_mobile', type:'field', x:20, y:372, w:260, h:16, fieldKey:'mobile', label:'Mobile', showLabel:true, icon:'phone', fontFamily:'helvetica', fontSize:10, color:'#111111', fontWeight:'normal', align:'left', rotation:0 },
+  { id:'d_footer1', type:'text', x:20, y:418, w:260, h:14, text:'Vengara Achanambalam road', fontFamily:'helvetica', fontSize:8, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+  { id:'d_footer2', type:'text', x:20, y:432, w:260, h:14, text:'Cherur PO, Malappuram - 676304', fontFamily:'helvetica', fontSize:8, color:'#374151', fontWeight:'normal', align:'center', rotation:0 },
+];
+
 const BG_TEMPLATES: BgTemplate[] = [
   { id: 'blank', name: 'Blank', note: 'Start from empty canvas', group: 'Basic' },
   { id: 'school-bg-1', name: 'School BG 1', src: '/templates/school-school-1-school-1-background-01.png', note: 'Editable background', group: 'School' },
@@ -107,6 +124,7 @@ const BG_TEMPLATES: BgTemplate[] = [
   { id: 'event-mashap-bg', name: 'Mashap BG', src: '/templates/event-event-1-mashap-background.png', note: 'Editable background', group: 'Event' },
   { id: 'event-mashap', name: 'Mashap Design', src: '/templates/event-event-1-mashap.png', note: 'Use as background / overlay fields', group: 'Event' },
   { id: 'template-1', name: 'Template 1', src: '/templates/template-1.png', note: 'Original template', group: 'Other' },
+  { id: 'darussalam', name: 'Darussalam (Editable)', note: 'Editable preset with CSV-bound fields', group: 'School' },
 ];
 
 const CARD_W = 300; // preview px
